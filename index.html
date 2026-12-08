@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gráficos de bolsa</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
+<style>
+:root{--bg:#eef1f4;--panel:#fff;--ink:#1b2a3a;--muted:#5d6f80;--line:#cfd8e0;--accent:#2f5bd2}
+@media (prefers-color-scheme:dark){:root{--bg:#141b23;--panel:#1c2530;--ink:#e6edf3;--muted:#93a4b5;--line:#33424f;--accent:#7b9cff}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 "IBM Plex Sans",system-ui,sans-serif}
+main{max-width:1100px;margin:0 auto;padding:16px}
+h1{font-size:20px;margin:0 0 12px}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px}
+input[type=text],select,button{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:8px 10px}
+input[type=text]{width:220px}
+button{cursor:pointer}button:hover{border-color:var(--accent)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+label{display:inline-flex;gap:5px;align-items:center}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:6px;margin-bottom:10px;overflow:hidden}
+#main{height:min(52vh,440px)}#macd{height:180px}
+#msg{color:var(--muted);min-height:20px;margin:0 0 8px}
+#lista{display:flex;flex-wrap:wrap;gap:8px}
+.chip{display:inline-flex;border:1px solid var(--line);border-radius:6px;background:var(--panel)}
+.chip button{border:0;background:none}
+.chip button+button{color:var(--muted);padding-left:4px}
+.hint{color:var(--muted);font-size:13px}
+h2{font-size:17px;margin:18px 0 10px}
+details{background:var(--panel);border:1px solid var(--line);border-radius:6px;margin-bottom:8px;padding:8px 10px}
+summary{cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:10px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+</style>
+</head>
+<body>
+<main>
+<h1>Gráficos de bolsa</h1>
+<div class="bar">
+  <input type="text" id="q" list="sugs" placeholder="Valor: SAN.MC, AAPL, SAP.DE…" autocomplete="off" aria-label="Valor">
+  <datalist id="sugs"></datalist>
+  <select id="range" aria-label="Periodo"><option value="1y">1 año</option><option value="2y" selected>2 años</option><option value="5y">5 años</option><option value="10y">10 años</option></select>
+  <label><input type="checkbox" class="sma" value="50" checked>Media 50</label>
+  <label><input type="checkbox" class="sma" value="100">Media 100</label>
+  <label><input type="checkbox" class="sma" value="200" checked>Media 200</label>
+  <label><input type="checkbox" id="showMacd" checked>MACD</label>
+  <button id="scan">Buscar ahora</button>
+</div>
+<p id="msg">Escribe un valor y pulsa Intro.</p>
+<div class="box" id="main"></div>
+<div class="box" id="macd"></div>
+<section>
+<h2>Mis listas</h2>
+<div class="bar"><input type="text" id="nueva" placeholder="Nombre de la lista nueva" aria-label="Nombre de la lista nueva"><button id="crear">Crear lista</button><button id="refrescar">Actualizar listas</button></div>
+<div id="cont"></div>
+</section>
+<p class="hint" id="estado"></p>
+</main>
+<script>
+const API = "https://TU-WORKER.workers.dev"; // <- pon aquí la URL de tu Worker
+const COLORS = {50:"#2f5bd2",100:"#c9892b",200:"#7a3fa0"};
+const $ = id => document.getElementById(id);
+const dark = matchMedia("(prefers-color-scheme: dark)").matches;
+const opts = () => ({autoSize:true,
+  layout:{background:{color:dark?"#1c2530":"#ffffff"},textColor:dark?"#e6edf3":"#1b2a3a",fontFamily:"IBM Plex Sans, system-ui, sans-serif"},
+  grid:{vertLines:{color:dark?"#2a3743":"#edf1f5"},horzLines:{color:dark?"#2a3743":"#edf1f5"}},
+  rightPriceScale:{borderColor:dark?"#33424f":"#cfd8e0"},timeScale:{borderColor:dark?"#33424f":"#cfd8e0"}});
+
+const mainChart = LightweightCharts.createChart($("main"), opts());
+const macdChart = LightweightCharts.createChart($("macd"), opts());
+const candles = mainChart.addCandlestickSeries({upColor:"#1f7a5a",downColor:"#b5412f",borderVisible:false,wickUpColor:"#1f7a5a",wickDownColor:"#b5412f"});
+const smaS = {};
+for (const n of [50,100,200]) smaS[n] = mainChart.addLineSeries({color:COLORS[n],lineWidth:2,priceLineVisible:false,lastValueVisible:false});
+const hist = macdChart.addHistogramSeries({priceLineVisible:false,lastValueVisible:false});
+const macdL = macdChart.addLineSeries({color:"#2f5bd2",lineWidth:2,priceLineVisible:false,lastValueVisible:false});
+const sigL = macdChart.addLineSeries({color:"#c9892b",lineWidth:2,priceLineVisible:false,lastValueVisible:false});
+
+let syncing = false;
+const link = (a,b) => a.timeScale().subscribeVisibleLogicalRangeChange(r => {
+  if (syncing || !r) return; syncing = true; b.timeScale().setVisibleLogicalRange(r); syncing = false; });
+link(mainChart, macdChart); link(macdChart, mainChart);
+
+const sma = (b,n) => b.map((_,i) => i<n-1 ? null :
+  {time:b[i].time, value:b.slice(i-n+1,i+1).reduce((a,x)=>a+x.close,0)/n}).filter(Boolean);
+function ema(v,n){const k=2/(n+1),out=Array(v.length).fill(null);if(v.length<n)return out;
+  let e=v.slice(0,n).reduce((a,x)=>a+x,0)/n;out[n-1]=e;
+  for(let i=n;i<v.length;i++){e=v[i]*k+e*(1-k);out[i]=e;}return out;}
+function macd(bars){
+  const c=bars.map(b=>b.close),e12=ema(c,12),e26=ema(c,26);
+  const m=[];for(let i=25;i<c.length;i++)m.push(e12[i]-e26[i]);
+  const s=ema(m,9),M=[],S=[],H=[];
+  m.forEach((v,j)=>{const t=bars[j+25].time;M.push({time:t,value:v});
+    if(s[j]!=null){S.push({time:t,value:s[j]});const d=v-s[j];
+      H.push({time:t,value:d,color:d>=0?"#1f7a5a99":"#b5412f99"});}});
+  return {M,S,H};}
+
+let sym = null;
+async function load(s){
+  sym = s.trim().toUpperCase(); if(!sym) return;
+  $("msg").textContent = "Cargando " + sym + "…";
+  try{
+    const r = await fetch(`${API}/chart?symbol=${encodeURIComponent(sym)}&range=${$("range").value}`);
+    const j = await r.json(), res = j.chart && j.chart.result && j.chart.result[0];
+    if(!res) throw new Error((j.chart&&j.chart.error&&j.chart.error.description)||"Sin datos");
+    const q = res.indicators.quote[0], bars = [];
+    res.timestamp.forEach((t,i)=>{ if(q.close[i]==null) return;
+      bars.push({time:new Date(t*1000).toISOString().slice(0,10),open:q.open[i],high:q.high[i],low:q.low[i],close:q.close[i]}); });
+    candles.setData(bars);
+    for (const n of [50,100,200]) smaS[n].setData(sma(bars,n));
+    const m = macd(bars); hist.setData(m.H); macdL.setData(m.M); sigL.setData(m.S);
+    mainChart.timeScale().fitContent();
+    const meta = res.meta;
+    $("msg").textContent = `${meta.longName||meta.shortName||sym} · ${meta.exchangeName} · ${meta.currency} · último ${bars[bars.length-1].close.toFixed(2)}`; dibujar();
+  }catch(e){ $("msg").textContent = "No se pudo cargar " + sym + ": " + e.message; }
+}
+
+// Opciones
+document.querySelectorAll(".sma").forEach(c => c.addEventListener("change", () => smaS[c.value].applyOptions({visible:c.checked})));
+const applySma = () => document.querySelectorAll(".sma").forEach(c => smaS[c.value].applyOptions({visible:c.checked}));
+applySma();
+$("showMacd").addEventListener("change", e => $("macd").style.display = e.target.checked ? "" : "none");
+$("range").addEventListener("change", () => sym && load(sym));
+
+// Buscador
+let timer;
+$("q").addEventListener("input", () => { clearTimeout(timer); const q = $("q").value.trim(); if(q.length<2) return;
+  timer = setTimeout(async () => { try{
+    const j = await (await fetch(`${API}/search?q=${encodeURIComponent(q)}`)).json();
+    $("sugs").innerHTML = (j.quotes||[]).filter(x=>x.symbol).map(x=>`<option value="${x.symbol}">${x.shortname||x.longname||""} (${x.exchDisp||""})</option>`).join("");
+  }catch(e){} }, 300); });
+$("q").addEventListener("change", () => load($("q").value));
+$("q").addEventListener("keydown", e => { if(e.key==="Enter") load($("q").value); });
+
+// Listas (se guardan en el Worker, así también las ve la búsqueda diaria)
+const clave = () => { let k = localStorage.getItem("clave"); if(!k){ k = prompt("Clave de la aplicación:") || ""; localStorage.setItem("clave", k); } return k; };
+async function api(ruta, o = {}) {
+  const r = await fetch(API + ruta, {...o, headers:{"content-type":"application/json","x-key":clave()}});
+  if (r.status === 401) { localStorage.removeItem("clave"); throw new Error("clave incorrecta"); }
+  return r.json();
+}
+let listas = {}; const abiertas = new Set();
+const estado = t => $("estado").textContent = t;
+async function guardar(){ try{ await api("/lists",{method:"PUT",body:JSON.stringify(listas)}); estado(""); }catch(e){ estado("No se pudo guardar: "+e.message); } }
+async function cargarListas(){ try{ listas = await api("/lists"); dibujar(); estado(""); }catch(e){ estado("No se pudieron cargar las listas: "+e.message); } }
+function dibujar(){
+  const c = $("cont"); c.innerHTML = "";
+  const nombres = Object.keys(listas);
+  if(!nombres.length){ c.textContent = "Aún no hay listas. Crea la primera con el nombre que quieras."; return; }
+  nombres.forEach(n => {
+    const d = document.createElement("details"); d.open = abiertas.has(n);
+    d.addEventListener("toggle", () => d.open ? abiertas.add(n) : abiertas.delete(n));
+    const s = document.createElement("summary");
+    const t = document.createElement("span"); t.textContent = `${n} (${listas[n].length})`;
+    const del = document.createElement("button"); del.textContent = "Eliminar lista";
+    del.onclick = e => { e.preventDefault(); if(confirm(`¿Eliminar la lista "${n}" y todos sus valores?`)){ delete listas[n]; abiertas.delete(n); guardar(); dibujar(); } };
+    s.append(t, del); d.append(s);
+    const chips = document.createElement("div"); chips.className = "chips";
+    listas[n].forEach(v => {
+      const ch = document.createElement("span"); ch.className = "chip";
+      const a = document.createElement("button"); a.textContent = v; a.onclick = () => { $("q").value = v; load(v); };
+      const x = document.createElement("button"); x.textContent = "×"; x.setAttribute("aria-label", "Quitar " + v);
+      x.onclick = () => { listas[n] = listas[n].filter(z => z !== v); guardar(); dibujar(); };
+      ch.append(a, x); chips.append(ch); });
+    const add = document.createElement("button");
+    add.textContent = sym ? `Añadir ${sym}` : "Añadir el valor del gráfico"; add.disabled = !sym || listas[n].includes(sym);
+    add.onclick = () => { listas[n].push(sym); guardar(); dibujar(); };
+    d.append(chips, add); c.append(d); });
+}
+$("crear").addEventListener("click", () => { const n = $("nueva").value.trim();
+  if(!n || listas[n]) { estado(n ? "Ya existe una lista con ese nombre." : "Escribe un nombre."); return; }
+  listas[n] = []; abiertas.add(n); $("nueva").value = ""; guardar(); dibujar(); });
+$("refrescar").addEventListener("click", cargarListas);
+$("scan").addEventListener("click", async () => { try{
+  const r = await api("/scan", {method:"POST"});
+  estado(r.ok ? "Búsqueda lanzada. Tarda unos minutos: recibirás los resultados por Telegram y aparecerán como listas nuevas." : "No se pudo lanzar la búsqueda (código " + r.status + ").");
+}catch(e){ estado("No se pudo lanzar la búsqueda: " + e.message); } });
+cargarListas();
+</script>
+</body>
+</html>
