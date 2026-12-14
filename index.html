@@ -49,6 +49,7 @@ summary{cursor:pointer;display:flex;justify-content:space-between;align-items:ce
   <label><input type="checkbox" class="sma" value="100">Media 100</label>
   <label><input type="checkbox" class="sma" value="200" checked>Media 200</label>
   <label><input type="checkbox" id="showMacd" checked>MACD</label>
+  <label><input type="checkbox" id="showVol" checked>Volumen</label>
   <button id="scan">Buscar ahora</button>
 </div>
 <p id="msg">Escribe un valor y pulsa Intro.</p>
@@ -84,7 +85,7 @@ function agrupar(bars, n){   // junta n velas de 1 hora de cada sesión (para la
   const out = []; let dia = null, cont = 0, cur = null;
   for(const b of bars){ const d = Math.floor(b.time/86400);
     if(d !== dia || cont === n){ if(cur) out.push(cur); cur = {...b}; dia = d; cont = 1; }
-    else { cur.high = Math.max(cur.high,b.high); cur.low = Math.min(cur.low,b.low); cur.close = b.close; cont++; } }
+    else { cur.high = Math.max(cur.high,b.high); cur.low = Math.min(cur.low,b.low); cur.close = b.close; cur.volume += b.volume; cont++; } }
   if(cur) out.push(cur); return out; }
 
 // ---------- Un solo gráfico: precios arriba, MACD en un panel inferior (mismas fechas) ----------
@@ -93,6 +94,10 @@ const chart = L.createChart($("main"), {autoSize:true, crosshair:{mode:L.Crossha
   grid:{vertLines:{color:dark?"#2a3743":"#edf1f5"},horzLines:{color:dark?"#2a3743":"#edf1f5"}},
   rightPriceScale:{borderColor:dark?"#33424f":"#cfd8e0"},timeScale:{borderColor:dark?"#33424f":"#cfd8e0"}});
 const candles = chart.addSeries(L.CandlestickSeries, {upColor:"#1f7a5a",downColor:"#b5412f",borderVisible:false,wickUpColor:"#1f7a5a",wickDownColor:"#b5412f"});
+// Volumen: barras en la parte baja del panel de precios (escala propia)
+candles.priceScale().applyOptions({scaleMargins:{top:0.08, bottom:0.25}});
+const volS = chart.addSeries(L.HistogramSeries, {priceFormat:{type:"volume"}, priceScaleId:"vol", lastValueVisible:false, priceLineVisible:false});
+chart.priceScale("vol", 0).applyOptions({scaleMargins:{top:0.8, bottom:0}});
 const smaS = {};
 for (const n of [50,100,200]) smaS[n] = chart.addSeries(L.LineSeries, {color:COLORS[n],lineWidth:2,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false});
 
@@ -302,6 +307,7 @@ function guardarDibujos(){ clearTimeout(tg); const s = sym, copia = items;
 const leyP = document.createElement("div"), leyM = document.createElement("div");
 leyP.className = leyM.className = "leyenda"; $("main").append(leyP, leyM);
 let barras = [], idxTiempo = new Map(), mapM = new Map(), mapS = new Map(), mapH = new Map(), intradiaActual = false, ultimoT;
+const abrev = v => v == null ? "—" : v >= 1e9 ? (v/1e9).toFixed(2).replace(".",",") + " mil M" : v >= 1e6 ? (v/1e6).toFixed(2).replace(".",",") + " M" : v >= 1e3 ? (v/1e3).toFixed(1).replace(".",",") + " K" : String(Math.round(v));
 const num = (v, dec) => v == null ? "—" : v.toFixed(dec);
 const numMacd = v => v == null ? "—" : v.toFixed(Math.abs(v) >= 1 ? 2 : Math.abs(v) >= 0.01 ? 3 : 5);
 function fechaTxt(t){ const o = {timeZone:"UTC", day:"2-digit", month:"2-digit", year:"numeric"};
@@ -313,7 +319,7 @@ function leyenda(t){
   const i = t !== undefined && idxTiempo.has(t) ? idxTiempo.get(t) : barras.length - 1;
   const b = barras[i], dec = b.close < 1 ? 4 : 2, ant = i > 0 ? barras[i-1].close : null;
   const pct = ant ? (b.close - ant) / ant * 100 : null;
-  leyP.innerHTML = `<b>${sym}</b> ${fechaTxt(b.time)} · Apertura ${num(b.open,dec)} · Máximo ${num(b.high,dec)} · Mínimo ${num(b.low,dec)} · Cierre ${num(b.close,dec)} · Variación <span class="${pct == null ? "" : pct >= 0 ? "sube" : "baja"}">${pct == null ? "—" : (pct >= 0 ? "+" : "") + pct.toFixed(2) + "%"}</span>`;
+  leyP.innerHTML = `<b>${sym}</b> ${fechaTxt(b.time)} · Apertura ${num(b.open,dec)} · Máximo ${num(b.high,dec)} · Mínimo ${num(b.low,dec)} · Cierre ${num(b.close,dec)} · Volumen ${abrev(b.volume)} · Variación <span class="${pct == null ? "" : pct >= 0 ? "sube" : "baja"}">${pct == null ? "—" : (pct >= 0 ? "+" : "") + pct.toFixed(2) + "%"}</span>`;
   if(macdS){
     const h = mapH.get(b.time);
     leyM.style.display = ""; leyM.style.top = (chart.panes()[0].getHeight() + 8) + "px";
@@ -337,12 +343,13 @@ async function load(s){
     let bars = [];
     res.timestamp.forEach((t,i)=>{ if([q.open[i],q.high[i],q.low[i],q.close[i]].includes(null)) return;
       const ts = t + off, time = intradia ? ts : Math.floor(ts/86400)*86400;   // hora local del mercado
-      const b = {time,open:q.open[i],high:q.high[i],low:q.low[i],close:q.close[i]};
+      const b = {time,open:q.open[i],high:q.high[i],low:q.low[i],close:q.close[i],volume:(q.volume && q.volume[i]) || 0};
       if(bars.length && bars[bars.length-1].time === time) bars[bars.length-1] = b; else bars.push(b); });
     if(cfg.agr) bars = agrupar(bars, cfg.agr);
     if(!bars.length) throw new Error("Sin datos para esa duración de vela");
     chart.applyOptions({timeScale:{timeVisible:intradia, secondsVisible:false}});
     candles.setData(bars);
+    volS.setData(bars.map(b => ({time:b.time, value:b.volume, color:b.close >= b.open ? "#1f7a5a66" : "#b5412f66"})));
     barras = bars; idxTiempo = new Map(bars.map((b,i) => [b.time, i])); intradiaActual = intradia;
     for (const n of [50,100,200]) smaS[n].setData(sma(bars,n));
     datosMacd = macd(bars); ponerMacd();
@@ -358,6 +365,7 @@ async function load(s){
 
 document.querySelectorAll(".sma").forEach(c => c.addEventListener("change", () => smaS[c.value].applyOptions({visible:c.checked})));
 document.querySelectorAll(".sma").forEach(c => smaS[c.value].applyOptions({visible:c.checked}));
+$("showVol").addEventListener("change", e => volS.applyOptions({visible:e.target.checked}));
 $("showMacd").addEventListener("change", e => { e.target.checked ? crearMacd() : quitarMacd(); leyenda(ultimoT); });
 $("intervalo").addEventListener("change", () => sym && load(sym));
 
