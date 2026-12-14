@@ -6,7 +6,7 @@
 <title>Gráficos de bolsa</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600&display=swap" rel="stylesheet">
-<script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/lightweight-charts@5.3.0/dist/lightweight-charts.standalone.production.js"></script>
 <style>
 :root{--bg:#eef1f4;--panel:#fff;--ink:#1b2a3a;--muted:#5d6f80;--line:#cfd8e0;--accent:#2f5bd2}
 @media (prefers-color-scheme:dark){:root{--bg:#141b23;--panel:#1c2530;--ink:#e6edf3;--muted:#93a4b5;--line:#33424f;--accent:#7b9cff}}
@@ -14,21 +14,22 @@
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 "IBM Plex Sans",system-ui,sans-serif}
 main{max-width:1100px;margin:0 auto;padding:16px}
 h1{font-size:20px;margin:0 0 12px}
+h2{font-size:17px;margin:18px 0 10px}
 .bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px}
 input[type=text],select,button{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:8px 10px}
 input[type=text]{width:220px}
-button{cursor:pointer}button:hover{border-color:var(--accent)}
+button{cursor:pointer}button:hover:not(:disabled){border-color:var(--accent)}
+button:disabled{opacity:.5;cursor:default}
+button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:#fff}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 label{display:inline-flex;gap:5px;align-items:center}
 .box{background:var(--panel);border:1px solid var(--line);border-radius:6px;margin-bottom:10px;overflow:hidden}
-#main{height:min(52vh,440px)}#macd{height:180px}
+#main{height:min(78vh,700px)}
 #msg{color:var(--muted);min-height:20px;margin:0 0 8px}
-#lista{display:flex;flex-wrap:wrap;gap:8px}
 .chip{display:inline-flex;border:1px solid var(--line);border-radius:6px;background:var(--panel)}
 .chip button{border:0;background:none}
 .chip button+button{color:var(--muted);padding-left:4px}
-.hint{color:var(--muted);font-size:13px}
-h2{font-size:17px;margin:18px 0 10px}
+.hint{color:var(--muted);font-size:13px;margin:0 0 10px}
 details{background:var(--panel);border:1px solid var(--line);border-radius:6px;margin-bottom:8px;padding:8px 10px}
 summary{cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:10px}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
@@ -48,8 +49,17 @@ summary{cursor:pointer;display:flex;justify-content:space-between;align-items:ce
   <button id="scan">Buscar ahora</button>
 </div>
 <p id="msg">Escribe un valor y pulsa Intro.</p>
+<div class="bar" role="toolbar" aria-label="Herramientas de dibujo">
+  <button data-tool="tendencia" aria-pressed="false">Línea de tendencia</button>
+  <button data-tool="rayo" aria-pressed="false">Rayo</button>
+  <button data-tool="horizontal" aria-pressed="false">Línea horizontal</button>
+  <button data-tool="canal" aria-pressed="false">Canal paralelo</button>
+  <button data-tool="fibonacci" aria-pressed="false">Fibonacci</button>
+  <button id="borrarSel" disabled>Borrar seleccionado</button>
+  <button id="borrarTodo">Borrar todos</button>
+</div>
+<p class="hint" id="ayuda"></p>
 <div class="box" id="main"></div>
-<div class="box" id="macd"></div>
 <section>
 <h2>Mis listas</h2>
 <div class="bar"><input type="text" id="nueva" placeholder="Nombre de la lista nueva" aria-label="Nombre de la lista nueva"><button id="crear">Crear lista</button><button id="refrescar">Actualizar listas</button></div>
@@ -59,42 +69,34 @@ summary{cursor:pointer;display:flex;justify-content:space-between;align-items:ce
 </main>
 <script>
 const API = "https://bolsa.rafita3883.workers.dev"; // <- pon aquí la URL de tu Worker
+const L = LightweightCharts;
 const COLORS = {50:"#2f5bd2",100:"#c9892b",200:"#7a3fa0"};
 const $ = id => document.getElementById(id);
 const dark = matchMedia("(prefers-color-scheme: dark)").matches;
-const opts = () => ({autoSize:true,
+const TRAZO = dark ? "#ffa94d" : "#e8590c";
+
+// ---------- Un solo gráfico: precios arriba, MACD en un panel inferior (mismas fechas) ----------
+const chart = L.createChart($("main"), {autoSize:true,
   layout:{background:{color:dark?"#1c2530":"#ffffff"},textColor:dark?"#e6edf3":"#1b2a3a",fontFamily:"IBM Plex Sans, system-ui, sans-serif"},
   grid:{vertLines:{color:dark?"#2a3743":"#edf1f5"},horzLines:{color:dark?"#2a3743":"#edf1f5"}},
-  rightPriceScale:{borderColor:dark?"#33424f":"#cfd8e0",minimumWidth:70},timeScale:{borderColor:dark?"#33424f":"#cfd8e0"}});
-
-const mainChart = LightweightCharts.createChart($("main"), opts());
-const macdChart = LightweightCharts.createChart($("macd"), opts());
-const candles = mainChart.addCandlestickSeries({upColor:"#1f7a5a",downColor:"#b5412f",borderVisible:false,wickUpColor:"#1f7a5a",wickDownColor:"#b5412f"});
+  rightPriceScale:{borderColor:dark?"#33424f":"#cfd8e0"},timeScale:{borderColor:dark?"#33424f":"#cfd8e0"}});
+const candles = chart.addSeries(L.CandlestickSeries, {upColor:"#1f7a5a",downColor:"#b5412f",borderVisible:false,wickUpColor:"#1f7a5a",wickDownColor:"#b5412f"});
 const smaS = {};
-for (const n of [50,100,200]) smaS[n] = mainChart.addLineSeries({color:COLORS[n],lineWidth:2,priceLineVisible:false,lastValueVisible:false});
-const hist = macdChart.addHistogramSeries({priceLineVisible:false,lastValueVisible:false});
-const macdL = macdChart.addLineSeries({color:"#2f5bd2",lineWidth:2,priceLineVisible:false,lastValueVisible:false});
-const sigL = macdChart.addLineSeries({color:"#c9892b",lineWidth:2,priceLineVisible:false,lastValueVisible:false});
+for (const n of [50,100,200]) smaS[n] = chart.addSeries(L.LineSeries, {color:COLORS[n],lineWidth:2,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false});
 
-let syncing = false;
-const link = (a,b) => a.timeScale().subscribeVisibleLogicalRangeChange(r => {
-  if (syncing || !r) return; syncing = true; b.timeScale().setVisibleLogicalRange(r); syncing = false; });
-link(mainChart, macdChart); link(macdChart, mainChart);
-
-// Cursor vertical sincronizado entre los dos gráficos
-const dia = t => typeof t === "string" ? t : `${t.year}-${String(t.month).padStart(2,"0")}-${String(t.day).padStart(2,"0")}`;
-let mapaCierre = new Map(), mapaMacd = new Map(), moviendo = false;
-function cursor(origen, destino, serie, valores){
-  origen.subscribeCrosshairMove(p => {
-    if (moviendo) return; moviendo = true;
-    try{
-      const v = p.time ? valores().get(dia(p.time)) : undefined;
-      if (v === undefined) destino.clearCrosshairPosition(); else destino.setCrosshairPosition(v, p.time, serie);
-    }catch(e){}
-    moviendo = false; });
-}
-cursor(mainChart, macdChart, macdL, () => mapaMacd);
-cursor(macdChart, mainChart, candles, () => mapaCierre);
+let macdS = null, datosMacd = null;
+function ponerMacd(){ if(!macdS || !datosMacd) return;
+  macdS.hist.setData(datosMacd.H); macdS.macd.setData(datosMacd.M); macdS.sig.setData(datosMacd.S); }
+function crearMacd(){ if(macdS) return;
+  const o = {priceLineVisible:false,lastValueVisible:false};
+  macdS = {hist:chart.addSeries(L.HistogramSeries,o,1),
+           macd:chart.addSeries(L.LineSeries,{...o,color:"#2f5bd2",lineWidth:2},1),
+           sig:chart.addSeries(L.LineSeries,{...o,color:"#c9892b",lineWidth:2},1)};
+  chart.panes()[1].setStretchFactor(0.4); ponerMacd(); }
+function quitarMacd(){ if(!macdS) return;
+  Object.values(macdS).forEach(s => chart.removeSeries(s)); macdS = null;
+  if(chart.panes().length > 1) chart.removePane(1); }
+crearMacd();
 
 const sma = (b,n) => b.map((_,i) => i<n-1 ? null :
   {time:b[i].time, value:b.slice(i-n+1,i+1).reduce((a,x)=>a+x.close,0)/n}).filter(Boolean);
@@ -110,14 +112,141 @@ function macd(bars){
       H.push({time:t,value:d,color:d>=0?"#1f7a5a99":"#b5412f99"});}});
   return {M,S,H};}
 
-function igualarEscalas(){
-  [mainChart, macdChart].forEach(c => c.applyOptions({rightPriceScale:{minimumWidth:0}}));
-  setTimeout(() => {
-    const w = Math.max(70, mainChart.priceScale("right").width(), macdChart.priceScale("right").width());
-    [mainChart, macdChart].forEach(c => c.applyOptions({rightPriceScale:{minimumWidth:w}}));
-  }, 60);
+// ---------- Fechas <-> posición en el eje (permite dibujar también hacia el futuro) ----------
+let dias = [];                                   // día (número) de cada vela
+const paso = () => dias.length > 1 ? (dias[dias.length-1] - dias[0]) / (dias.length-1) : 1;
+function logicoADia(l){ const n = dias.length; if(!n) return 0;
+  if(l <= 0) return dias[0] + l*paso();
+  if(l >= n-1) return dias[n-1] + (l-(n-1))*paso();
+  const i = Math.floor(l); return dias[i] + (l-i)*(dias[i+1]-dias[i]); }
+function diaALogico(d){ const n = dias.length; if(!n) return 0;
+  if(d <= dias[0]) return (d-dias[0])/paso();
+  if(d >= dias[n-1]) return (n-1) + (d-dias[n-1])/paso();
+  let a = 0, b = n-1; while(b-a > 1){ const m = (a+b)>>1; if(dias[m] <= d) a = m; else b = m; }
+  return a + (d-dias[a])/(dias[b]-dias[a]); }
+const aXY = pt => { const x = chart.timeScale().logicalToCoordinate(diaALogico(pt.d)), y = candles.priceToCoordinate(pt.p);
+  return (x == null || y == null) ? null : {x, y}; };
+
+// ---------- Herramientas de dibujo ----------
+const FIB = [[0,"#7a8794"],[0.236,"#b5412f"],[0.382,"#c9892b"],[0.5,"#1f7a5a"],[0.618,"#1f8a8a"],[0.786,"#2f5bd2"],[1,"#7a8794"]];
+const NPUNTOS = {tendencia:2, rayo:2, horizontal:1, canal:3, fibonacci:2};
+const AYUDA = {tendencia:"Haz clic en el punto inicial y luego en el final.",
+  rayo:"Haz clic en el punto inicial y luego en otro punto: la línea se prolonga hacia la derecha.",
+  horizontal:"Haz clic en el precio donde quieres la línea.",
+  canal:"Haz clic en 2 puntos para la línea base y un tercer clic para fijar la anchura del canal.",
+  fibonacci:"Haz clic en el inicio del movimiento y luego en su final. Esc cancela."};
+let items = [], sel = -1, tool = null, pts = [], hover = null;
+
+const extender = (a,b,W) => { const dx = b.x-a.x; if(Math.abs(dx) < 1e-6) return b;
+  const x = dx > 0 ? W : 0; return {x, y: a.y + (b.y-a.y)/dx*(x-a.x)}; };
+
+function formas(it, W){          // segmentos y rellenos de un dibujo, en píxeles
+  const P = it.p.map(aXY); if(!P.length || P.some(q => !q)) return null;
+  const t = it.tipo, segs = [], fills = [], puntos = P.slice();
+  if(t === "tendencia" && P.length >= 2) segs.push({a:P[0], b:P[1]});
+  if(t === "rayo" && P.length >= 2) segs.push({a:P[0], b:extender(P[0],P[1],W)});
+  if(t === "horizontal") segs.push({a:{x:0,y:P[0].y}, b:{x:W,y:P[0].y}, txt:it.p[0].p.toFixed(2), tx:W-60});
+  if(t === "canal"){
+    if(P.length === 2) segs.push({a:P[0], b:P[1]});
+    if(P.length >= 3){
+      const [a,b,c] = it.p, den = b.d-a.d, base = den ? a.p+(b.p-a.p)*(c.d-a.d)/den : a.p, dp = c.p-base;
+      const q1 = aXY({d:a.d,p:a.p+dp}), q2 = aXY({d:b.d,p:b.p+dp});
+      if(!q1 || !q2) return null;
+      segs.push({a:P[0], b:P[1]}, {a:q1, b:q2}, {a:{x:(P[0].x+q1.x)/2,y:(P[0].y+q1.y)/2}, b:{x:(P[1].x+q2.x)/2,y:(P[1].y+q2.y)/2}, dash:true, w:1, hit:false});
+      fills.push({poly:[P[0],P[1],q2,q1], alpha:.08, col:TRAZO}); puntos.push(q1, q2); }
+  }
+  if(t === "fibonacci" && P.length >= 2){
+    const [a,b] = it.p, x0 = Math.min(P[0].x, P[1].x);
+    const ys = FIB.map(([lv]) => candles.priceToCoordinate(b.p+(a.p-b.p)*lv));
+    if(ys.some(y => y == null)) return null;
+    FIB.forEach(([lv,col],i) => {
+      if(i > 0) fills.push({rect:[x0, Math.min(ys[i-1],ys[i]), W-x0, Math.abs(ys[i]-ys[i-1])], alpha:.07, col});
+      segs.push({a:{x:x0,y:ys[i]}, b:{x:W,y:ys[i]}, col, txt:`${lv} (${(b.p+(a.p-b.p)*lv).toFixed(2)})`, tx:x0+4, w:1.5}); });
+    segs.push({a:P[0], b:P[1], dash:true, w:1, hit:false});
+  }
+  return {segs, fills, puntos};
 }
 
+function pintar(ctx, W){
+  const lista = items.map((it,i) => [it, i === sel, false]);
+  if(tool && pts.length && hover) lista.push([{tipo:tool, p:[...pts, hover]}, false, true]);
+  for(const [it, act, vista] of lista){
+    const f = formas(it, W); if(!f) continue;
+    ctx.save(); ctx.font = "12px IBM Plex Sans, system-ui, sans-serif";
+    f.fills.forEach(r => { ctx.globalAlpha = r.alpha; ctx.fillStyle = r.col;
+      if(r.rect) ctx.fillRect(...r.rect);
+      else { ctx.beginPath(); r.poly.forEach((q,i) => i ? ctx.lineTo(q.x,q.y) : ctx.moveTo(q.x,q.y)); ctx.closePath(); ctx.fill(); } });
+    ctx.globalAlpha = 1;
+    f.segs.forEach(s => { const col = s.col || TRAZO;
+      ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = (s.w || 2) + (act ? 1 : 0);
+      ctx.setLineDash(vista || s.dash ? [6,4] : []);
+      ctx.beginPath(); ctx.moveTo(s.a.x,s.a.y); ctx.lineTo(s.b.x,s.b.y); ctx.stroke();
+      if(s.txt) ctx.fillText(s.txt, s.tx, s.a.y-4); });
+    if(act){ ctx.setLineDash([]); ctx.fillStyle = TRAZO;
+      f.puntos.forEach(q => { ctx.beginPath(); ctx.arc(q.x,q.y,5,0,Math.PI*2); ctx.fill(); }); }
+    ctx.restore();
+  }
+}
+
+class Dibujos {   // "primitiva": se pinta dentro del panel de precios, siguiendo el zoom y el desplazamiento
+  constructor(){ this._v = {zOrder:() => "top", renderer:() => ({draw: target => target.useMediaCoordinateSpace(({context, mediaSize}) => pintar(context, mediaSize.width))})}; }
+  attached(p){ this.requestUpdate = p.requestUpdate; }
+  detached(){}
+  updateAllViews(){}
+  paneViews(){ return [this._v]; }
+}
+const prim = new Dibujos();
+candles.attachPrimitive(prim);
+const redibujar = () => prim.requestUpdate && prim.requestUpdate();
+
+const dist = (p,a,b) => { const dx = b.x-a.x, dy = b.y-a.y, l2 = dx*dx+dy*dy;
+  let t = l2 ? ((p.x-a.x)*dx+(p.y-a.y)*dy)/l2 : 0; t = Math.max(0, Math.min(1, t));
+  return Math.hypot(p.x-(a.x+t*dx), p.y-(a.y+t*dy)); };
+function golpe(x, y){   // dibujo más cercano al clic (o -1)
+  const W = chart.timeScale().width(); let mejor = -1, md = 8;
+  items.forEach((it,i) => { const f = formas(it, W); if(!f) return;
+    f.segs.forEach(s => { if(s.hit === false) return; const d = dist({x,y}, s.a, s.b); if(d < md){ md = d; mejor = i; } }); });
+  return mejor; }
+
+function botones(){
+  document.querySelectorAll("[data-tool]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.tool === tool)));
+  $("borrarSel").disabled = sel < 0;
+  $("ayuda").textContent = tool ? AYUDA[tool] : "Elige una herramienta para dibujar. Sin herramienta, haz clic en un dibujo para seleccionarlo y borrarlo."; }
+document.querySelectorAll("[data-tool]").forEach(b => b.addEventListener("click", () => {
+  tool = tool === b.dataset.tool ? null : b.dataset.tool; pts = []; hover = null; sel = -1; botones(); redibujar(); }));
+$("borrarSel").addEventListener("click", borrarSel);
+$("borrarTodo").addEventListener("click", () => { if(items.length && confirm("¿Borrar todos los dibujos de este valor?")){ items = []; sel = -1; botones(); redibujar(); guardarDibujos(); } });
+function borrarSel(){ if(sel < 0) return; items.splice(sel,1); sel = -1; botones(); redibujar(); guardarDibujos(); }
+document.addEventListener("keydown", e => {
+  if(/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) return;
+  if(e.key === "Escape"){ tool = null; pts = []; hover = null; sel = -1; botones(); redibujar(); }
+  if((e.key === "Delete" || e.key === "Backspace") && sel >= 0){ e.preventDefault(); borrarSel(); } });
+
+function puntoDe(param){   // clic/ratón -> {d: día, p: precio}, solo en el panel de precios
+  if(!param.point || (param.paneIndex !== undefined && param.paneIndex !== 0) || !dias.length) return null;
+  const l = chart.timeScale().coordinateToLogical(param.point.x), pr = candles.coordinateToPrice(param.point.y);
+  return (l == null || pr == null) ? null : {d: logicoADia(l), p: pr}; }
+chart.subscribeClick(param => {
+  if(tool){ const pt = puntoDe(param); if(!pt) return; pts.push(pt);
+    if(pts.length >= NPUNTOS[tool]){ items.push({tipo:tool, p:pts}); sel = items.length-1; pts = []; hover = null; tool = null; guardarDibujos(); }
+    botones(); redibujar(); }
+  else if(param.point && (param.paneIndex === undefined || param.paneIndex === 0)){ sel = golpe(param.point.x, param.point.y); botones(); redibujar(); } });
+chart.subscribeCrosshairMove(param => { if(!tool || !pts.length) return; hover = puntoDe(param); redibujar(); });
+
+// Los dibujos se guardan por valor en el Worker
+const ayuda = t => $("ayuda").textContent = t;
+async function cargarDibujos(){
+  items = []; sel = -1; pts = []; hover = null; botones(); redibujar();
+  const s = sym;
+  try{ const r = await api("/drawings?symbol=" + encodeURIComponent(s));
+    if(s === sym){ items = Array.isArray(r) ? r : []; redibujar(); }
+  }catch(e){ ayuda("No se pudieron cargar los dibujos: " + e.message); } }
+let tg;
+function guardarDibujos(){ clearTimeout(tg); const s = sym, copia = items;
+  tg = setTimeout(async () => { try{ await api("/drawings?symbol=" + encodeURIComponent(s), {method:"PUT", body:JSON.stringify(copia)}); }
+    catch(e){ ayuda("No se pudo guardar el dibujo: " + e.message); } }, 800); }
+
+// ---------- Carga de datos ----------
 let sym = null;
 async function load(s){
   sym = s.trim().toUpperCase(); if(!sym) return;
@@ -131,22 +260,18 @@ async function load(s){
       bars.push({time:new Date(t*1000).toISOString().slice(0,10),open:q.open[i],high:q.high[i],low:q.low[i],close:q.close[i]}); });
     candles.setData(bars);
     for (const n of [50,100,200]) smaS[n].setData(sma(bars,n));
-    const m = macd(bars);
-    const completa = arr => { const mp = new Map(arr.map(x => [x.time, x])); return bars.map(b => mp.get(b.time) || {time:b.time}); };
-    hist.setData(completa(m.H)); macdL.setData(completa(m.M)); sigL.setData(completa(m.S));
-    mapaCierre = new Map(bars.map(b => [b.time, b.close])); mapaMacd = new Map(m.M.map(x => [x.time, x.value]));
-    igualarEscalas();
-    mainChart.timeScale().fitContent();
+    datosMacd = macd(bars); ponerMacd();
+    dias = bars.map(b => Date.parse(b.time + "T00:00:00Z") / 86400000);
+    chart.timeScale().fitContent();
     const meta = res.meta;
-    $("msg").textContent = `${meta.longName||meta.shortName||sym} · ${meta.exchangeName} · ${meta.currency} · último ${bars[bars.length-1].close.toFixed(2)}`; dibujar();
+    $("msg").textContent = `${meta.longName||meta.shortName||sym} · ${meta.exchangeName} · ${meta.currency} · último ${bars[bars.length-1].close.toFixed(2)}`;
+    dibujar(); cargarDibujos();
   }catch(e){ $("msg").textContent = "No se pudo cargar " + sym + ": " + e.message; }
 }
 
-// Opciones
 document.querySelectorAll(".sma").forEach(c => c.addEventListener("change", () => smaS[c.value].applyOptions({visible:c.checked})));
-const applySma = () => document.querySelectorAll(".sma").forEach(c => smaS[c.value].applyOptions({visible:c.checked}));
-applySma();
-$("showMacd").addEventListener("change", e => $("macd").style.display = e.target.checked ? "" : "none");
+document.querySelectorAll(".sma").forEach(c => smaS[c.value].applyOptions({visible:c.checked}));
+$("showMacd").addEventListener("change", e => e.target.checked ? crearMacd() : quitarMacd());
 $("range").addEventListener("change", () => sym && load(sym));
 
 // Buscador
@@ -159,7 +284,7 @@ $("q").addEventListener("input", () => { clearTimeout(timer); const q = $("q").v
 $("q").addEventListener("change", () => load($("q").value));
 $("q").addEventListener("keydown", e => { if(e.key==="Enter") load($("q").value); });
 
-// Listas (se guardan en el Worker, así también las ve la búsqueda diaria)
+// ---------- Listas (se guardan en el Worker, así también las ve la búsqueda diaria) ----------
 const clave = () => { let k = localStorage.getItem("clave"); if(!k){ k = prompt("Clave de la aplicación:") || ""; localStorage.setItem("clave", k); } return k; };
 async function api(ruta, o = {}) {
   const r = await fetch(API + ruta, {...o, headers:{"content-type":"application/json","x-key":clave()}});
@@ -202,6 +327,7 @@ $("scan").addEventListener("click", async () => { try{
   const r = await api("/scan", {method:"POST"});
   estado(r.ok ? "Búsqueda lanzada. Tarda unos minutos: recibirás los resultados por Telegram y aparecerán como listas nuevas." : "No se pudo lanzar la búsqueda (código " + r.status + ").");
 }catch(e){ estado("No se pudo lanzar la búsqueda: " + e.message); } });
+botones();
 cargarListas();
 </script>
 </body>
