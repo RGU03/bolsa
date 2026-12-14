@@ -24,7 +24,10 @@ button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);co
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 label{display:inline-flex;gap:5px;align-items:center}
 .box{background:var(--panel);border:1px solid var(--line);border-radius:6px;margin-bottom:10px;overflow:hidden}
-#main{height:min(78vh,700px)}
+#main{height:min(78vh,700px);position:relative}
+.leyenda{position:absolute;left:8px;top:6px;z-index:5;pointer-events:none;font-size:12px;line-height:1.5;background:var(--panel);opacity:.92;padding:2px 8px;border-radius:4px;max-width:calc(100% - 90px)}
+.sube{color:#1f7a5a}.baja{color:#b5412f}
+@media (prefers-color-scheme:dark){.sube{color:#4cc38f}.baja{color:#f0806c}}
 #msg{color:var(--muted);min-height:20px;margin:0 0 8px}
 .chip{display:inline-flex;border:1px solid var(--line);border-radius:6px;background:var(--panel)}
 .chip button{border:0;background:none}
@@ -68,7 +71,7 @@ summary{cursor:pointer;display:flex;justify-content:space-between;align-items:ce
 <p class="hint" id="estado"></p>
 </main>
 <script>
-const API = "https://bolsa.rafita3883.workers.dev"; // <- pon aquí la URL de tu Worker
+const API = "https://bolsa.rafita3883.workers.dev"; // URL de tu Worker de Cloudflare
 const L = LightweightCharts;
 const COLORS = {50:"#2f5bd2",100:"#c9892b",200:"#7a3fa0"};
 const $ = id => document.getElementById(id);
@@ -85,7 +88,7 @@ function agrupar(bars, n){   // junta n velas de 1 hora de cada sesión (para la
   if(cur) out.push(cur); return out; }
 
 // ---------- Un solo gráfico: precios arriba, MACD en un panel inferior (mismas fechas) ----------
-const chart = L.createChart($("main"), {autoSize:true,
+const chart = L.createChart($("main"), {autoSize:true, crosshair:{mode:L.CrosshairMode.Normal},
   layout:{background:{color:dark?"#1c2530":"#ffffff"},textColor:dark?"#e6edf3":"#1b2a3a",fontFamily:"IBM Plex Sans, system-ui, sans-serif"},
   grid:{vertLines:{color:dark?"#2a3743":"#edf1f5"},horzLines:{color:dark?"#2a3743":"#edf1f5"}},
   rightPriceScale:{borderColor:dark?"#33424f":"#cfd8e0"},timeScale:{borderColor:dark?"#33424f":"#cfd8e0"}});
@@ -115,10 +118,14 @@ function ema(v,n){const k=2/(n+1),out=Array(v.length).fill(null);if(v.length<n)r
 function macd(bars){
   const c=bars.map(b=>b.close),e12=ema(c,12),e26=ema(c,26);
   const m=[];for(let i=25;i<c.length;i++)m.push(e12[i]-e26[i]);
-  const s=ema(m,9),M=[],S=[],H=[];
+  const s=ema(m,9),M=[],S=[],H=[]; let ant=null;
   m.forEach((v,j)=>{const t=bars[j+25].time;M.push({time:t,value:v});
     if(s[j]!=null){S.push({time:t,value:s[j]});const d=v-s[j];
-      H.push({time:t,value:d,color:d>=0?"#1f7a5a99":"#b5412f99"});}});
+      const sube = ant === null ? d >= 0 : d >= ant; ant = d;
+      // verde fuerte: positivo y subiendo · verde claro: positivo y bajando
+      // rojo fuerte: negativo y bajando · rojo claro: negativo y subiendo
+      const color = d >= 0 ? (sube ? "#1f7a5a" : "#9bd8bd") : (sube ? "#eba99c" : "#b5412f");
+      H.push({time:t,value:d,color});}});
   return {M,S,H};}
 
 // ---------- Fechas <-> posición en el eje (permite dibujar también hacia el futuro) ----------
@@ -291,6 +298,31 @@ function guardarDibujos(){ clearTimeout(tg); const s = sym, copia = items;
   tg = setTimeout(async () => { try{ await api("/drawings?symbol=" + encodeURIComponent(s), {method:"PUT", body:JSON.stringify(copia)}); }
     catch(e){ ayuda("No se pudo guardar el dibujo: " + e.message); } }, 800); }
 
+// ---------- Valores de la vela y del MACD bajo el puntero ----------
+const leyP = document.createElement("div"), leyM = document.createElement("div");
+leyP.className = leyM.className = "leyenda"; $("main").append(leyP, leyM);
+let barras = [], idxTiempo = new Map(), mapM = new Map(), mapS = new Map(), mapH = new Map(), intradiaActual = false, ultimoT;
+const num = (v, dec) => v == null ? "—" : v.toFixed(dec);
+const numMacd = v => v == null ? "—" : v.toFixed(Math.abs(v) >= 1 ? 2 : Math.abs(v) >= 0.01 ? 3 : 5);
+function fechaTxt(t){ const o = {timeZone:"UTC", day:"2-digit", month:"2-digit", year:"numeric"};
+  if(intradiaActual){ o.hour = "2-digit"; o.minute = "2-digit"; }
+  return new Date(t*1000).toLocaleString("es-ES", o); }
+function leyenda(t){
+  ultimoT = t;
+  if(!barras.length){ leyP.textContent = ""; leyM.style.display = "none"; return; }
+  const i = t !== undefined && idxTiempo.has(t) ? idxTiempo.get(t) : barras.length - 1;
+  const b = barras[i], dec = b.close < 1 ? 4 : 2, ant = i > 0 ? barras[i-1].close : null;
+  const pct = ant ? (b.close - ant) / ant * 100 : null;
+  leyP.innerHTML = `<b>${sym}</b> ${fechaTxt(b.time)} · Apertura ${num(b.open,dec)} · Máximo ${num(b.high,dec)} · Mínimo ${num(b.low,dec)} · Cierre ${num(b.close,dec)} · Variación <span class="${pct == null ? "" : pct >= 0 ? "sube" : "baja"}">${pct == null ? "—" : (pct >= 0 ? "+" : "") + pct.toFixed(2) + "%"}</span>`;
+  if(macdS){
+    const h = mapH.get(b.time);
+    leyM.style.display = ""; leyM.style.top = (chart.panes()[0].getHeight() + 8) + "px";
+    leyM.innerHTML = `MACD ${numMacd(mapM.get(b.time))} · Señal ${numMacd(mapS.get(b.time))} · Histograma ${h ? `<span style="color:${h.color}">■</span> ${numMacd(h.value)}` : "—"}`;
+  } else leyM.style.display = "none";
+}
+chart.subscribeCrosshairMove(param => leyenda(param.time));
+new ResizeObserver(() => leyenda(ultimoT)).observe($("main"));
+
 // ---------- Carga de datos ----------
 let sym = null, simboloDib = null;
 async function load(s){
@@ -311,9 +343,11 @@ async function load(s){
     if(!bars.length) throw new Error("Sin datos para esa duración de vela");
     chart.applyOptions({timeScale:{timeVisible:intradia, secondsVisible:false}});
     candles.setData(bars);
+    barras = bars; idxTiempo = new Map(bars.map((b,i) => [b.time, i])); intradiaActual = intradia;
     for (const n of [50,100,200]) smaS[n].setData(sma(bars,n));
     datosMacd = macd(bars); ponerMacd();
-    dias = bars.map(b => b.time / 86400); calcPaso();
+    mapM = new Map(datosMacd.M.map(x => [x.time, x.value])); mapS = new Map(datosMacd.S.map(x => [x.time, x.value])); mapH = new Map(datosMacd.H.map(x => [x.time, x]));
+    dias = bars.map(b => b.time / 86400); calcPaso(); leyenda();
     chart.timeScale().setVisibleLogicalRange({from:Math.max(0,bars.length-300), to:bars.length+8});
     const meta = res.meta;
     $("msg").textContent = `${meta.longName||meta.shortName||sym} · ${meta.exchangeName} · ${meta.currency} · último ${bars[bars.length-1].close.toFixed(2)}`;
@@ -324,7 +358,7 @@ async function load(s){
 
 document.querySelectorAll(".sma").forEach(c => c.addEventListener("change", () => smaS[c.value].applyOptions({visible:c.checked})));
 document.querySelectorAll(".sma").forEach(c => smaS[c.value].applyOptions({visible:c.checked}));
-$("showMacd").addEventListener("change", e => e.target.checked ? crearMacd() : quitarMacd());
+$("showMacd").addEventListener("change", e => { e.target.checked ? crearMacd() : quitarMacd(); leyenda(ultimoT); });
 $("intervalo").addEventListener("change", () => sym && load(sym));
 
 // Buscador
