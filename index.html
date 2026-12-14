@@ -65,7 +65,7 @@ const dark = matchMedia("(prefers-color-scheme: dark)").matches;
 const opts = () => ({autoSize:true,
   layout:{background:{color:dark?"#1c2530":"#ffffff"},textColor:dark?"#e6edf3":"#1b2a3a",fontFamily:"IBM Plex Sans, system-ui, sans-serif"},
   grid:{vertLines:{color:dark?"#2a3743":"#edf1f5"},horzLines:{color:dark?"#2a3743":"#edf1f5"}},
-  rightPriceScale:{borderColor:dark?"#33424f":"#cfd8e0"},timeScale:{borderColor:dark?"#33424f":"#cfd8e0"}});
+  rightPriceScale:{borderColor:dark?"#33424f":"#cfd8e0",minimumWidth:70},timeScale:{borderColor:dark?"#33424f":"#cfd8e0"}});
 
 const mainChart = LightweightCharts.createChart($("main"), opts());
 const macdChart = LightweightCharts.createChart($("macd"), opts());
@@ -81,6 +81,21 @@ const link = (a,b) => a.timeScale().subscribeVisibleLogicalRangeChange(r => {
   if (syncing || !r) return; syncing = true; b.timeScale().setVisibleLogicalRange(r); syncing = false; });
 link(mainChart, macdChart); link(macdChart, mainChart);
 
+// Cursor vertical sincronizado entre los dos gráficos
+const dia = t => typeof t === "string" ? t : `${t.year}-${String(t.month).padStart(2,"0")}-${String(t.day).padStart(2,"0")}`;
+let mapaCierre = new Map(), mapaMacd = new Map(), moviendo = false;
+function cursor(origen, destino, serie, valores){
+  origen.subscribeCrosshairMove(p => {
+    if (moviendo) return; moviendo = true;
+    try{
+      const v = p.time ? valores().get(dia(p.time)) : undefined;
+      if (v === undefined) destino.clearCrosshairPosition(); else destino.setCrosshairPosition(v, p.time, serie);
+    }catch(e){}
+    moviendo = false; });
+}
+cursor(mainChart, macdChart, macdL, () => mapaMacd);
+cursor(macdChart, mainChart, candles, () => mapaCierre);
+
 const sma = (b,n) => b.map((_,i) => i<n-1 ? null :
   {time:b[i].time, value:b.slice(i-n+1,i+1).reduce((a,x)=>a+x.close,0)/n}).filter(Boolean);
 function ema(v,n){const k=2/(n+1),out=Array(v.length).fill(null);if(v.length<n)return out;
@@ -95,6 +110,14 @@ function macd(bars){
       H.push({time:t,value:d,color:d>=0?"#1f7a5a99":"#b5412f99"});}});
   return {M,S,H};}
 
+function igualarEscalas(){
+  [mainChart, macdChart].forEach(c => c.applyOptions({rightPriceScale:{minimumWidth:0}}));
+  setTimeout(() => {
+    const w = Math.max(70, mainChart.priceScale("right").width(), macdChart.priceScale("right").width());
+    [mainChart, macdChart].forEach(c => c.applyOptions({rightPriceScale:{minimumWidth:w}}));
+  }, 60);
+}
+
 let sym = null;
 async function load(s){
   sym = s.trim().toUpperCase(); if(!sym) return;
@@ -108,7 +131,11 @@ async function load(s){
       bars.push({time:new Date(t*1000).toISOString().slice(0,10),open:q.open[i],high:q.high[i],low:q.low[i],close:q.close[i]}); });
     candles.setData(bars);
     for (const n of [50,100,200]) smaS[n].setData(sma(bars,n));
-    const m = macd(bars); hist.setData(m.H); macdL.setData(m.M); sigL.setData(m.S);
+    const m = macd(bars);
+    const completa = arr => { const mp = new Map(arr.map(x => [x.time, x])); return bars.map(b => mp.get(b.time) || {time:b.time}); };
+    hist.setData(completa(m.H)); macdL.setData(completa(m.M)); sigL.setData(completa(m.S));
+    mapaCierre = new Map(bars.map(b => [b.time, b.close])); mapaMacd = new Map(m.M.map(x => [x.time, x.value]));
+    igualarEscalas();
     mainChart.timeScale().fitContent();
     const meta = res.meta;
     $("msg").textContent = `${meta.longName||meta.shortName||sym} · ${meta.exchangeName} · ${meta.currency} · último ${bars[bars.length-1].close.toFixed(2)}`; dibujar();
