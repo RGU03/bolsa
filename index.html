@@ -5,70 +5,140 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Gráficos de bolsa</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/lightweight-charts@5.3.0/dist/lightweight-charts.standalone.production.js"></script>
 <style>
-:root{--bg:#eef1f4;--panel:#fff;--ink:#1b2a3a;--muted:#5d6f80;--line:#cfd8e0;--accent:#2f5bd2}
-@media (prefers-color-scheme:dark){:root{--bg:#141b23;--panel:#1c2530;--ink:#e6edf3;--muted:#93a4b5;--line:#33424f;--accent:#7b9cff}}
+:root{--bg:#f3f5fa;--ink:#0f172a;--muted:#64748b;--line:#e4e8f0;--accent:#4f46e5;--soft:#eef0ff;--r:14px;--sh:0 1px 2px rgba(15,23,42,.05),0 10px 30px rgba(15,23,42,.07)}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 "IBM Plex Sans",system-ui,sans-serif}
-main{max-width:1100px;margin:0 auto;padding:16px}
-h1{font-size:20px;margin:0 0 12px}
-h2{font-size:17px;margin:18px 0 10px}
-.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px}
-input[type=text],select,button{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:8px 10px}
-input[type=text]{width:220px}
-button{cursor:pointer}button:hover:not(:disabled){border-color:var(--accent)}
-button:disabled{opacity:.5;cursor:default}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
+.wrap{max-width:1180px;margin:0 auto;padding:0 20px}
+.top{position:sticky;top:0;z-index:30;background:rgba(255,255,255,.85);backdrop-filter:saturate(180%) blur(12px);border-bottom:1px solid var(--line)}
+.fila{display:flex;align-items:center;gap:12px;padding-top:12px;padding-bottom:12px;flex-wrap:wrap}
+.marca{display:flex;align-items:center;gap:10px;margin-right:8px}
+h1{font-size:17px;font-weight:700;letter-spacing:-.01em;margin:0;white-space:nowrap}
+h2{font-size:15px;margin:26px 0 10px}
+.buscador{position:relative;flex:1 1 260px;max-width:440px}
+.buscador svg{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--muted);pointer-events:none}
+input[type=text],select{font:inherit;color:var(--ink);background:#fff;border:1px solid var(--line);border-radius:10px;padding:9px 12px;outline:none;transition:border-color .15s,box-shadow .15s}
+.buscador input{width:100%;padding-left:38px}
+input[type=text]:focus,select:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(79,70,229,.15)}
+button{font:inherit;color:var(--ink);background:#fff;border:1px solid var(--line);border-radius:10px;padding:8px 12px;cursor:pointer;transition:border-color .15s,color .15s,background .15s}
+button:hover:not(:disabled){border-color:var(--accent);color:var(--accent)}
+button:disabled{opacity:.45;cursor:default}
+button.primario{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+button.primario:hover:not(:disabled){background:#4338ca;border-color:#4338ca;color:#fff}
 button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:#fff}
+button.peligro:hover:not(:disabled){border-color:#b5412f;color:#b5412f}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-label{display:inline-flex;gap:5px;align-items:center}
-.box{background:var(--panel);border:1px solid var(--line);border-radius:6px;margin-bottom:10px;overflow:hidden}
-#main{height:min(78vh,700px);position:relative;background:#fff}
-.leyenda{position:absolute;left:8px;top:6px;z-index:5;pointer-events:none;font-size:12px;line-height:1.5;background:#fff;color:#1b2a3a;opacity:.92;padding:2px 8px;border-radius:4px;max-width:calc(100% - 90px)}
+main{padding-top:16px;padding-bottom:40px}
+.hint{color:var(--muted);font-size:12.5px;margin:0}
+.et{font-weight:600;color:var(--muted);font-size:12.5px}
+/* listas del usuario */
+.listas{position:relative;display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}
+.pills{display:flex;gap:8px;flex-wrap:wrap}
+.pill{display:inline-flex;align-items:center;gap:8px;border-radius:999px;padding:7px 8px 7px 14px;font-weight:500}
+.pill .n{background:var(--soft);color:var(--accent);border-radius:999px;padding:0 8px;font-size:12px;font-weight:600}
+.pill[aria-expanded=true]{background:var(--soft);border-color:var(--accent);color:var(--accent)}
+.nuevaf{display:flex;gap:8px;flex-wrap:wrap}
+.panel{position:absolute;top:calc(100% + 8px);left:0;z-index:25;width:min(440px,100%);background:#fff;border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--sh);padding:14px}
+.ph{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:10px;font-weight:600;font-size:15px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{display:inline-flex;border:1px solid var(--line);border-radius:8px;background:#f8fafc;overflow:hidden}
+.chip button{border:0;border-radius:0;background:none;padding:5px 9px}
+.chip button+button{color:var(--muted);padding-left:7px;border-left:1px solid var(--line)}
+.acciones{display:flex;gap:8px;justify-content:space-between;margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+/* tarjeta del gráfico */
+.card{background:#fff;border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--sh);overflow:hidden}
+.cabecera{padding:16px 18px 8px}
+.info{margin:0;color:var(--muted);display:flex;gap:12px;align-items:baseline;flex-wrap:wrap}
+.nom{font-size:19px;font-weight:700;color:var(--ink);letter-spacing:-.01em}
+.tick{background:var(--soft);color:var(--accent);font-weight:600;border-radius:6px;padding:1px 8px;font-size:12px}
+.precio{margin-left:auto;font-size:21px;font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums}
+.filtros,.herr{display:flex;flex-wrap:wrap;gap:8px;padding:8px 18px;align-items:center}
+.herr{border-bottom:1px solid var(--line);padding-bottom:10px}
+.herr button{padding:6px 11px;border-radius:8px;font-size:13px}
+.tg{position:relative;display:inline-flex}
+.tg input{position:absolute;opacity:0;pointer-events:none}
+.tg span{display:inline-flex;align-items:center;gap:7px;padding:6px 12px;border:1px solid var(--line);border-radius:999px;background:#fff;color:var(--muted);cursor:pointer;transition:all .15s;font-size:13px}
+.tg span i{width:9px;height:9px;border-radius:50%;background:var(--c,#94a3b8);opacity:.55}
+.tg input:checked+span{background:var(--soft);border-color:var(--accent);color:var(--ink)}
+.tg input:checked+span i{opacity:1}
+.tg input:focus-visible+span{outline:2px solid var(--accent);outline-offset:2px}
+.menuDib{position:relative}
+.flotante{position:absolute;top:calc(100% + 8px);left:0;z-index:40;width:min(310px,calc(100vw - 40px));background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:var(--sh);padding:6px}
+.herr .flotante button{display:flex;align-items:center;gap:12px;width:100%;text-align:left;border:0;background:none;padding:9px 10px;border-radius:8px;font-size:13px;color:var(--ink)}
+.herr .flotante button:hover{background:#f1f3f9;color:var(--ink)}
+.herr .flotante button[aria-pressed=true]{background:var(--soft);color:var(--ink)}
+.flotante svg{flex:none;color:var(--accent)}
+.flotante small{display:block;color:var(--muted);font-size:12px;margin-top:1px}
+#ayuda{padding:8px 18px 0}
+#main{height:min(74vh,680px);position:relative;background:#fff}
+.leyenda{position:absolute;left:8px;top:6px;z-index:5;pointer-events:none;font-size:12px;line-height:1.5;background:#fff;color:#1b2a3a;opacity:.92;padding:2px 8px;border-radius:6px;max-width:calc(100% - 90px)}
 .sube{color:#1f7a5a}.baja{color:#b5412f}
-#msg{color:var(--muted);min-height:20px;margin:0 0 8px}
-.chip{display:inline-flex;border:1px solid var(--line);border-radius:6px;background:var(--panel)}
-.chip button{border:0;background:none}
-.chip button+button{color:var(--muted);padding-left:4px}
-.hint{color:var(--muted);font-size:13px;margin:0 0 10px}
-details{background:var(--panel);border:1px solid var(--line);border-radius:6px;margin-bottom:8px;padding:8px 10px}
-summary{cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:10px}
-.chips{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+/* resultados de las búsquedas */
+details{background:#fff;border:1px solid var(--line);border-radius:12px;margin-bottom:8px;padding:10px 14px}
+summary{cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:10px;font-weight:500}
+details .chips{margin:12px 0 4px}
+@media (max-width:640px){.wrap{padding:0 12px}.precio{margin-left:0}.buscador{max-width:none}}
 </style>
 </head>
 <body>
-<main>
-<h1>Gráficos de bolsa</h1>
-<div class="bar">
-  <input type="text" id="q" list="sugs" placeholder="Valor: SAN.MC, AAPL, SAP.DE…" autocomplete="off" aria-label="Valor">
-  <datalist id="sugs"></datalist>
+<header class="top"><div class="wrap fila">
+  <div class="marca">
+    <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="8" width="4" height="10" rx="1.2" fill="#1f7a5a"/><rect x="10" y="4" width="4" height="14" rx="1.2" fill="#b5412f"/><rect x="17" y="9" width="4" height="10" rx="1.2" fill="#4f46e5"/></svg>
+    <h1>Gráficos de bolsa</h1>
+  </div>
+  <div class="buscador">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+    <input type="text" id="q" list="sugs" placeholder="Buscar valor: SAN.MC, AAPL, SAP.DE…" autocomplete="off" aria-label="Valor">
+    <datalist id="sugs"></datalist>
+  </div>
   <select id="intervalo" aria-label="Duración de cada vela"><option value="1m">Vela de 1 minuto</option><option value="5m">Vela de 5 minutos</option><option value="30m">Vela de 30 minutos</option><option value="1h">Vela de 1 hora</option><option value="4h">Vela de 4 horas</option><option value="1d" selected>Vela de 1 día</option><option value="1wk">Vela de 1 semana</option><option value="1mo">Vela de 1 mes</option></select>
-  <label><input type="checkbox" class="sma" value="50" checked>Media 50</label>
-  <label><input type="checkbox" class="sma" value="100">Media 100</label>
-  <label><input type="checkbox" class="sma" value="200" checked>Media 200</label>
-  <label><input type="checkbox" id="showMacd" checked>MACD</label>
-  <label><input type="checkbox" id="showVol" checked>Volumen</label>
-  <button id="scan">Buscar ahora</button>
-</div>
-<p id="msg">Escribe un valor y pulsa Intro.</p>
-<div class="bar" role="toolbar" aria-label="Herramientas de dibujo">
-  <button data-tool="tendencia" aria-pressed="false">Línea de tendencia</button>
-  <button data-tool="rayo" aria-pressed="false">Rayo</button>
-  <button data-tool="horizontal" aria-pressed="false">Línea horizontal</button>
-  <button data-tool="canal" aria-pressed="false">Canal paralelo</button>
-  <button data-tool="fibonacci" aria-pressed="false">Fibonacci</button>
-  <button id="borrarSel" disabled>Borrar seleccionado</button>
-  <button id="borrarTodo">Borrar todos</button>
-</div>
-<p class="hint" id="ayuda"></p>
-<div class="box" id="main"></div>
-<section>
-<h2>Mis listas</h2>
-<div class="bar"><input type="text" id="nueva" placeholder="Nombre de la lista nueva" aria-label="Nombre de la lista nueva"><button id="crear">Crear lista</button><button id="refrescar">Actualizar listas</button></div>
-<div id="cont"></div>
-</section>
-<p class="hint" id="estado"></p>
+  <button id="scan" class="primario">Buscar ahora</button>
+</div></header>
+<main class="wrap">
+  <section class="listas" id="barraListas" aria-label="Mis listas">
+    <span class="et">Mis listas</span>
+    <div id="pills" class="pills"></div>
+    <button id="nuevaBtn">+ Nueva lista</button>
+    <div id="formNueva" class="nuevaf" hidden><input type="text" id="nueva" placeholder="Nombre de la lista" aria-label="Nombre de la lista nueva"><button id="crear" class="primario">Crear</button><button id="cancelarNueva">Cancelar</button></div>
+    <button id="refrescar" title="Actualizar listas" aria-label="Actualizar listas">↻</button>
+    <div id="panel" class="panel" hidden></div>
+  </section>
+  <p class="hint" id="estado"></p>
+  <section class="card">
+    <div class="cabecera"><p id="msg" class="info">Escribe un valor y pulsa Intro.</p></div>
+    <div class="filtros">
+      <label class="tg"><input type="checkbox" class="sma" value="50" checked><span><i style="--c:#2f5bd2"></i>Media 50</span></label>
+      <label class="tg"><input type="checkbox" class="sma" value="100"><span><i style="--c:#c9892b"></i>Media 100</span></label>
+      <label class="tg"><input type="checkbox" class="sma" value="200" checked><span><i style="--c:#7a3fa0"></i>Media 200</span></label>
+      <label class="tg"><input type="checkbox" id="showMacd" checked><span><i style="--c:#2f5bd2"></i>MACD</span></label>
+      <label class="tg"><input type="checkbox" id="showVol" checked><span><i style="--c:#1f7a5a"></i>Volumen</span></label>
+    </div>
+    <div class="herr" role="toolbar" aria-label="Herramientas de dibujo">
+      <span class="et">Dibujo</span>
+      <div class="menuDib">
+        <button id="btnDibujo" class="primario" aria-haspopup="true" aria-expanded="false" aria-controls="menuDibujo">✎ Dibujar ▾</button>
+        <div id="menuDibujo" class="flotante" role="menu" aria-label="Elegir dibujo" hidden>
+        <button data-tool="tendencia" role="menuitem" aria-pressed="false"><svg width="30" height="30" viewBox="0 0 30 30" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 23 25 7"/><circle cx="5" cy="23" r="2.2" fill="currentColor"/><circle cx="25" cy="7" r="2.2" fill="currentColor"/></svg><span><b>Línea de tendencia</b><small>2 clics: inicio y final</small></span></button>
+        <button data-tool="rayo" role="menuitem" aria-pressed="false"><svg width="30" height="30" viewBox="0 0 30 30" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 23 25 9"/><path d="M25 9l2-1.4" stroke-dasharray="2 3"/><circle cx="5" cy="23" r="2.2" fill="currentColor"/></svg><span><b>Rayo</b><small>2 clics, se prolonga a la derecha</small></span></button>
+        <button data-tool="horizontal" role="menuitem" aria-pressed="false"><svg width="30" height="30" viewBox="0 0 30 30" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 15h22"/><circle cx="15" cy="15" r="2.2" fill="currentColor"/></svg><span><b>Línea horizontal</b><small>1 clic en el precio deseado</small></span></button>
+        <button data-tool="canal" role="menuitem" aria-pressed="false"><svg width="30" height="30" viewBox="0 0 30 30" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 20 25 8M5 27 25 15" /><path d="M5 20v7M25 8v7" stroke-opacity=".35"/></svg><span><b>Canal paralelo</b><small>3 clics: base y anchura</small></span></button>
+        <button data-tool="fibonacci" role="menuitem" aria-pressed="false"><svg width="30" height="30" viewBox="0 0 30 30" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h22M4 12h22M4 18h22M4 24h22" stroke-opacity=".9"/><path d="M8 24 22 6" stroke-dasharray="2 3" stroke-width="1.5"/></svg><span><b>Retroceso de Fibonacci</b><small>2 clics: inicio y final del movimiento</small></span></button>
+        </div>
+      </div>
+      <button id="deshacer" disabled title="Deshacer la última acción (Ctrl + Z)">↶ Deshacer</button>
+      <button id="borrarSel" class="peligro" disabled>Borrar seleccionado</button>
+      <button id="borrarTodo" class="peligro">Borrar todos</button>
+    </div>
+    <p class="hint" id="ayuda"></p>
+    <div id="main"></div>
+  </section>
+  <section id="resultados" hidden>
+    <h2>Resultados de las búsquedas</h2>
+    <div id="cont"></div>
+  </section>
 </main>
 <script>
 const API = "https://bolsa.rafita3883.workers.dev"; // URL de tu Worker de Cloudflare
@@ -89,7 +159,7 @@ function agrupar(bars, n){   // junta n velas de 1 hora de cada sesión (para la
 
 // ---------- Un solo gráfico: precios arriba, MACD en un panel inferior (mismas fechas) ----------
 const chart = L.createChart($("main"), {autoSize:true, crosshair:{mode:L.CrosshairMode.Normal},
-  layout:{background:{color:dark?"#1c2530":"#ffffff"},textColor:dark?"#e6edf3":"#1b2a3a",fontFamily:"IBM Plex Sans, system-ui, sans-serif"},
+  layout:{background:{color:dark?"#1c2530":"#ffffff"},textColor:dark?"#e6edf3":"#1b2a3a",fontFamily:"Inter, system-ui, sans-serif"},
   grid:{vertLines:{color:dark?"#2a3743":"#edf1f5"},horzLines:{color:dark?"#2a3743":"#edf1f5"}},
   rightPriceScale:{borderColor:dark?"#33424f":"#cfd8e0"},timeScale:{borderColor:dark?"#33424f":"#cfd8e0"}});
 const candles = chart.addSeries(L.CandlestickSeries, {upColor:"#1f7a5a",downColor:"#b5412f",borderVisible:false,wickUpColor:"#1f7a5a",wickDownColor:"#b5412f"});
@@ -159,7 +229,8 @@ const AYUDA = {tendencia:"Haz clic en el punto inicial y luego en el final.",
   horizontal:"Haz clic en el precio donde quieres la línea.",
   canal:"Haz clic en 2 puntos para la línea base y un tercer clic para fijar la anchura del canal.",
   fibonacci:"Haz clic en el inicio del movimiento y luego en su final. Esc cancela."};
-let items = [], sel = -1, tool = null, pts = [], hover = null, drag = null, ignorarClic = false;
+let items = [], sel = -1, tool = null, pts = [], hover = null, drag = null, ignorarClic = false, historial = [];
+const NOMBRES = {tendencia:"Línea de tendencia", rayo:"Rayo", horizontal:"Línea horizontal", canal:"Canal paralelo", fibonacci:"Fibonacci"};
 
 const extender = (a,b,W) => { const dx = b.x-a.x; if(Math.abs(dx) < 1e-6) return b;
   const x = dx > 0 ? W : 0; return {x, y: a.y + (b.y-a.y)/dx*(x-a.x)}; };
@@ -196,7 +267,7 @@ function pintar(ctx, W){
   if(tool && pts.length && hover) lista.push([{tipo:tool, p:[...pts, hover]}, false, true]);
   for(const [it, act, vista] of lista){
     const f = formas(it, W); if(!f) continue;
-    ctx.save(); ctx.font = "12px IBM Plex Sans, system-ui, sans-serif";
+    ctx.save(); ctx.font = "12px Inter, system-ui, sans-serif";
     f.fills.forEach(r => { ctx.globalAlpha = r.alpha; ctx.fillStyle = r.col;
       if(r.rect) ctx.fillRect(...r.rect);
       else { ctx.beginPath(); r.poly.forEach((q,i) => i ? ctx.lineTo(q.x,q.y) : ctx.moveTo(q.x,q.y)); ctx.closePath(); ctx.fill(); } });
@@ -235,15 +306,19 @@ function golpe(x, y){   // dibujo más cercano al clic (o -1)
 function botones(){
   document.querySelectorAll("[data-tool]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.tool === tool)));
   $("borrarSel").disabled = sel < 0;
+  $("btnDibujo").setAttribute("aria-pressed", String(!!tool));
+  $("btnDibujo").textContent = (tool ? "✎ " + NOMBRES[tool] : "✎ Dibujar") + " ▾";
+  $("deshacer").disabled = !historial.length && !(tool && pts.length);
   $("ayuda").textContent = tool ? AYUDA[tool] : "Elige una herramienta para dibujar. Sin herramienta: clic en un dibujo para seleccionarlo, arrástralo para moverlo y arrastra sus círculos para modificarlo."; }
 document.querySelectorAll("[data-tool]").forEach(b => b.addEventListener("click", () => {
-  tool = tool === b.dataset.tool ? null : b.dataset.tool; pts = []; hover = null; sel = -1; botones(); redibujar(); }));
+  tool = tool === b.dataset.tool ? null : b.dataset.tool; pts = []; hover = null; sel = -1; cerrarMenu(); botones(); redibujar(); }));
 $("borrarSel").addEventListener("click", borrarSel);
-$("borrarTodo").addEventListener("click", () => { if(items.length && confirm("¿Borrar todos los dibujos de este valor?")){ items = []; sel = -1; botones(); redibujar(); guardarDibujos(); } });
-function borrarSel(){ if(sel < 0) return; items.splice(sel,1); sel = -1; botones(); redibujar(); guardarDibujos(); }
+$("borrarTodo").addEventListener("click", () => { if(items.length && confirm("¿Borrar todos los dibujos de este valor?")){ recordar(); items = []; sel = -1; botones(); redibujar(); guardarDibujos(); } });
+function borrarSel(){ if(sel < 0) return; recordar(); items.splice(sel,1); sel = -1; botones(); redibujar(); guardarDibujos(); }
 document.addEventListener("keydown", e => {
   if(/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) return;
-  if(e.key === "Escape"){ tool = null; pts = []; hover = null; sel = -1; botones(); redibujar(); }
+  if((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z"){ e.preventDefault(); deshacer(); return; }
+  if(e.key === "Escape"){ cerrarMenu(); tool = null; pts = []; hover = null; sel = -1; botones(); redibujar(); }
   if((e.key === "Delete" || e.key === "Backspace") && sel >= 0){ e.preventDefault(); borrarSel(); } });
 
 function puntoDe(param){   // clic/ratón -> {d: día, p: precio}, solo en el panel de precios
@@ -253,10 +328,23 @@ function puntoDe(param){   // clic/ratón -> {d: día, p: precio}, solo en el pa
 chart.subscribeClick(param => {
   if(ignorarClic) return;
   if(tool){ const pt = puntoDe(param); if(!pt) return; pts.push(pt);
-    if(pts.length >= NPUNTOS[tool]){ items.push({tipo:tool, p:pts}); sel = items.length-1; pts = []; hover = null; tool = null; guardarDibujos(); }
+    if(pts.length >= NPUNTOS[tool]){ recordar(); items.push({tipo:tool, p:pts}); sel = items.length-1; pts = []; hover = null; tool = null; guardarDibujos(); }
     botones(); redibujar(); }
   else if(param.point && (param.paneIndex === undefined || param.paneIndex === 0)){ sel = golpe(param.point.x, param.point.y); botones(); redibujar(); } });
 chart.subscribeCrosshairMove(param => { if(!tool || !pts.length) return; hover = puntoDe(param); redibujar(); });
+
+// ---------- Deshacer y menú flotante de dibujos ----------
+function recordar(){ historial.push(JSON.stringify(items)); if(historial.length > 50) historial.shift(); botones(); }
+function deshacer(){
+  if(tool && pts.length){ pts.pop(); hover = null; botones(); redibujar(); return; }   // primero, el último punto a medio colocar
+  if(!historial.length) return;
+  items = JSON.parse(historial.pop()); sel = -1; pts = []; hover = null;
+  botones(); redibujar(); guardarDibujos(); }
+$("deshacer").addEventListener("click", deshacer);
+function cerrarMenu(){ $("menuDibujo").hidden = true; $("btnDibujo").setAttribute("aria-expanded", "false"); }
+$("btnDibujo").addEventListener("click", e => { e.stopPropagation();
+  const abrir = $("menuDibujo").hidden; $("menuDibujo").hidden = !abrir; $("btnDibujo").setAttribute("aria-expanded", String(abrir)); });
+document.addEventListener("click", e => { if(!e.target.closest(".menuDib")) cerrarMenu(); });
 
 // ---------- Editar dibujos arrastrando ----------
 const pxAPunto = (x,y) => { const l = chart.timeScale().coordinateToLogical(x), pr = candles.coordinateToPrice(y);
@@ -264,7 +352,7 @@ const pxAPunto = (x,y) => { const l = chart.timeScale().coordinateToLogical(x), 
 const posRaton = e => { const r = $("main").getBoundingClientRect(); return {x: e.clientX - r.left, y: e.clientY - r.top}; };
 function empezar(modo, idx, k, x, y){
   const orig = items[idx].p.map(aXY); if(orig.some(q => !q)) return false;
-  drag = {modo, idx, k, x0:x, y0:y, orig, movido:false};
+  drag = {modo, idx, k, x0:x, y0:y, orig, movido:false, antes:JSON.stringify(items)};
   chart.applyOptions({handleScroll:false, handleScale:false});   // el gráfico no se desplaza mientras arrastras
   return true; }
 $("main").addEventListener("pointerdown", e => {
@@ -285,14 +373,14 @@ window.addEventListener("pointermove", e => { if(!drag) return;
   drag.movido = true; redibujar(); });
 const soltar = () => { if(!drag) return;
   chart.applyOptions({handleScroll:true, handleScale:true});
-  if(drag.movido) guardarDibujos();
+  if(drag.movido){ historial.push(drag.antes); if(historial.length > 50) historial.shift(); botones(); guardarDibujos(); }
   drag = null; ignorarClic = true; setTimeout(() => ignorarClic = false, 0); };
 window.addEventListener("pointerup", soltar); window.addEventListener("pointercancel", soltar);
 
 // Los dibujos se guardan por valor en el Worker
 const ayuda = t => $("ayuda").textContent = t;
 async function cargarDibujos(){
-  items = []; sel = -1; pts = []; hover = null; botones(); redibujar();
+  items = []; sel = -1; pts = []; hover = null; historial = []; botones(); redibujar();
   const s = sym;
   try{ const r = await api("/drawings?symbol=" + encodeURIComponent(s));
     if(s === sym){ items = Array.isArray(r) ? r : []; redibujar(); }
@@ -329,6 +417,8 @@ chart.subscribeCrosshairMove(param => leyenda(param.time));
 new ResizeObserver(() => leyenda(ultimoT)).observe($("main"));
 
 // ---------- Carga de datos ----------
+const esc = t => String(t).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+function info(meta, b){ $("msg").innerHTML = `<span class="nom">${esc(meta.longName||meta.shortName||sym)}</span><span class="tick">${esc(sym)}</span><span class="meta">${esc(meta.exchangeName||"")} · ${esc(meta.currency||"")}</span><span class="precio">${b.close.toFixed(b.close < 1 ? 4 : 2)}</span>`; }
 let sym = null, simboloDib = null;
 async function load(s){
   sym = s.trim().toUpperCase(); if(!sym) return;
@@ -356,7 +446,7 @@ async function load(s){
     dias = bars.map(b => b.time / 86400); calcPaso(); leyenda();
     chart.timeScale().setVisibleLogicalRange({from:Math.max(0,bars.length-300), to:bars.length+8});
     const meta = res.meta;
-    $("msg").textContent = `${meta.longName||meta.shortName||sym} · ${meta.exchangeName} · ${meta.currency} · último ${bars[bars.length-1].close.toFixed(2)}`;
+    info(meta, bars[bars.length-1]);
     dibujar();
     if(simboloDib !== sym){ simboloDib = sym; cargarDibujos(); } else redibujar();
   }catch(e){ $("msg").textContent = "No se pudo cargar " + sym + ": " + e.message; }
@@ -385,37 +475,74 @@ async function api(ruta, o = {}) {
   if (r.status === 401) { localStorage.removeItem("clave"); throw new Error("clave incorrecta"); }
   return r.json();
 }
-let listas = {}; const abiertas = new Set();
+const GENERADA = /^(Compra|Venta) - \d{4}-\d{2}-\d{2}$/;   // listas creadas por las búsquedas automáticas
+let listas = {}, listaAbierta = null;
 const estado = t => $("estado").textContent = t;
 async function guardar(){ try{ await api("/lists",{method:"PUT",body:JSON.stringify(listas)}); estado(""); }catch(e){ estado("No se pudo guardar: "+e.message); } }
 async function cargarListas(){ try{ listas = await api("/lists"); dibujar(); estado(""); }catch(e){ estado("No se pudieron cargar las listas: "+e.message); } }
+const el = (tag, cls, txt) => { const e = document.createElement(tag); if(cls) e.className = cls; if(txt !== undefined) e.textContent = txt; return e; };
+
+function chipsDe(n){
+  const c = el("div", "chips");
+  if(!listas[n].length) c.append(el("span", "hint", "Lista vacía. Abre un gráfico y pulsa Añadir."));
+  listas[n].forEach(v => {
+    const ch = el("span", "chip");
+    const a = el("button", "", v); a.onclick = () => { $("q").value = v; load(v); };
+    const x = el("button", "", "×"); x.setAttribute("aria-label", "Quitar " + v);
+    x.onclick = () => { listas[n] = listas[n].filter(z => z !== v); guardar(); dibujar(); };
+    ch.append(a, x); c.append(ch); });
+  return c; }
+function borrarLista(n){ if(confirm(`¿Eliminar la lista "${n}" y todos sus valores?`)){ delete listas[n]; if(listaAbierta === n) listaAbierta = null; guardar(); dibujar(); } }
+
 function dibujar(){
-  const c = $("cont"); c.innerHTML = "";
-  const nombres = Object.keys(listas);
-  if(!nombres.length){ c.textContent = "Aún no hay listas. Crea la primera con el nombre que quieras."; return; }
-  nombres.forEach(n => {
+  const nombres = Object.keys(listas), mias = nombres.filter(n => !GENERADA.test(n)), gen = nombres.filter(n => GENERADA.test(n));
+  // listas del usuario: botones arriba, con desplegable
+  const pills = $("pills"); pills.innerHTML = "";
+  if(!mias.length) pills.append(el("span", "hint", "Aún no tienes listas."));
+  mias.forEach(n => {
+    const b = el("button", "pill"); b.dataset.n = n; b.setAttribute("aria-expanded", String(listaAbierta === n));
+    b.append(el("span", "", n), el("span", "n", String(listas[n].length)));
+    b.onclick = () => { listaAbierta = listaAbierta === n ? null : n; dibujar(); };
+    pills.append(b); });
+  // desplegable de la lista abierta
+  const p = $("panel");
+  if(!listaAbierta || !listas[listaAbierta] || GENERADA.test(listaAbierta)){ listaAbierta = null; p.hidden = true; p.innerHTML = ""; }
+  else {
+    const n = listaAbierta; p.hidden = false; p.innerHTML = "";
+    const h = el("div", "ph"); h.append(el("span", "", n), el("span", "hint", listas[n].length + (listas[n].length === 1 ? " valor" : " valores")));
+    const acc = el("div", "acciones");
+    const add = el("button", "", sym ? `+ Añadir ${sym}` : "+ Añadir el valor del gráfico"); add.disabled = !sym || listas[n].includes(sym);
+    add.onclick = () => { listas[n].push(sym); guardar(); dibujar(); };
+    const del = el("button", "peligro", "Eliminar lista"); del.onclick = () => borrarLista(n);
+    acc.append(add, del); p.append(h, chipsDe(n), acc);
+    const pill = [...pills.children].find(x => x.dataset && x.dataset.n === n);
+    if(pill){ const barra = $("barraListas").getBoundingClientRect(), r = pill.getBoundingClientRect();
+      p.style.left = Math.max(0, Math.min(r.left - barra.left, barra.width - p.offsetWidth)) + "px"; }
+  }
+  // listas generadas por las búsquedas: sección aparte, debajo del gráfico
+  const c = $("cont"); c.innerHTML = ""; $("resultados").hidden = !gen.length;
+  gen.sort().reverse().forEach(n => {
     const d = document.createElement("details"); d.open = abiertas.has(n);
     d.addEventListener("toggle", () => d.open ? abiertas.add(n) : abiertas.delete(n));
-    const s = document.createElement("summary");
-    const t = document.createElement("span"); t.textContent = `${n} (${listas[n].length})`;
-    const del = document.createElement("button"); del.textContent = "Eliminar lista";
-    del.onclick = e => { e.preventDefault(); if(confirm(`¿Eliminar la lista "${n}" y todos sus valores?`)){ delete listas[n]; abiertas.delete(n); guardar(); dibujar(); } };
-    s.append(t, del); d.append(s);
-    const chips = document.createElement("div"); chips.className = "chips";
-    listas[n].forEach(v => {
-      const ch = document.createElement("span"); ch.className = "chip";
-      const a = document.createElement("button"); a.textContent = v; a.onclick = () => { $("q").value = v; load(v); };
-      const x = document.createElement("button"); x.textContent = "×"; x.setAttribute("aria-label", "Quitar " + v);
-      x.onclick = () => { listas[n] = listas[n].filter(z => z !== v); guardar(); dibujar(); };
-      ch.append(a, x); chips.append(ch); });
-    const add = document.createElement("button");
-    add.textContent = sym ? `Añadir ${sym}` : "Añadir el valor del gráfico"; add.disabled = !sym || listas[n].includes(sym);
-    add.onclick = () => { listas[n].push(sym); guardar(); dibujar(); };
-    d.append(chips, add); c.append(d); });
+    const s = document.createElement("summary"); s.append(el("span", "", `${n} (${listas[n].length})`));
+    const del = el("button", "peligro", "Eliminar lista"); del.onclick = e => { e.preventDefault(); borrarLista(n); };
+    s.append(del); d.append(s, chipsDe(n)); c.append(d); });
 }
-$("crear").addEventListener("click", () => { const n = $("nueva").value.trim();
+const abiertas = new Set();
+$("pills").addEventListener("click", e => e.stopPropagation());
+$("panel").addEventListener("click", e => e.stopPropagation());
+$("formNueva").addEventListener("click", e => e.stopPropagation());
+document.addEventListener("click", () => { if(listaAbierta){ listaAbierta = null; dibujar(); } });
+document.addEventListener("keydown", e => { if(e.key === "Escape" && listaAbierta){ listaAbierta = null; dibujar(); } });
+
+$("nuevaBtn").addEventListener("click", e => { e.stopPropagation(); $("formNueva").hidden = false; $("nuevaBtn").hidden = true; $("nueva").focus(); });
+$("cancelarNueva").addEventListener("click", () => { $("formNueva").hidden = true; $("nuevaBtn").hidden = false; $("nueva").value = ""; });
+function crearLista(){ const n = $("nueva").value.trim();
   if(!n || listas[n]) { estado(n ? "Ya existe una lista con ese nombre." : "Escribe un nombre."); return; }
-  listas[n] = []; abiertas.add(n); $("nueva").value = ""; guardar(); dibujar(); });
+  listas[n] = []; listaAbierta = n; $("nueva").value = ""; $("formNueva").hidden = true; $("nuevaBtn").hidden = false;
+  guardar(); dibujar(); }
+$("crear").addEventListener("click", crearLista);
+$("nueva").addEventListener("keydown", e => { if(e.key === "Enter") crearLista(); });
 $("refrescar").addEventListener("click", cargarListas);
 $("scan").addEventListener("click", async () => { try{
   const r = await api("/scan", {method:"POST"});
