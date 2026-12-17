@@ -8,116 +8,136 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/lightweight-charts@5.3.0/dist/lightweight-charts.standalone.production.js"></script>
 <style>
-:root{--bg:#f3f5fa;--ink:#0f172a;--muted:#64748b;--line:#e4e8f0;--accent:#4f46e5;--soft:#eef0ff;--r:14px;--sh:0 1px 2px rgba(15,23,42,.05),0 10px 30px rgba(15,23,42,.07)}
+:root{--bg:#f3f5fa;--ink:#0f172a;--muted:#64748b;--line:#e4e8f0;--accent:#4f46e5;--soft:#eef0ff;--sh:0 1px 2px rgba(15,23,42,.05),0 10px 30px rgba(15,23,42,.10)}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
-body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
-.wrap{max-width:1180px;margin:0 auto;padding:0 20px}
-.top{position:sticky;top:0;z-index:30;background:rgba(255,255,255,.85);backdrop-filter:saturate(180%) blur(12px);border-bottom:1px solid var(--line)}
-.fila{display:flex;align-items:center;gap:12px;padding-top:12px;padding-bottom:12px;flex-wrap:wrap}
-.marca{display:flex;align-items:center;gap:10px;margin-right:8px}
-h1{font-size:17px;font-weight:700;letter-spacing:-.01em;margin:0;white-space:nowrap}
-h2{font-size:15px;margin:26px 0 10px}
-.buscador{position:relative;flex:1 1 260px;max-width:440px}
-.buscador svg{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--muted);pointer-events:none}
-input[type=text],select{font:inherit;color:var(--ink);background:#fff;border:1px solid var(--line);border-radius:10px;padding:9px 12px;outline:none;transition:border-color .15s,box-shadow .15s}
-.buscador input{width:100%;padding-left:38px}
-input[type=text]:focus,select:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(79,70,229,.15)}
-button{font:inherit;color:var(--ink);background:#fff;border:1px solid var(--line);border-radius:10px;padding:8px 12px;cursor:pointer;transition:border-color .15s,color .15s,background .15s}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:13px/1.4 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased;overflow:hidden}
+.app{display:grid;grid-template-rows:44px minmax(0,1fr);height:100vh;height:100dvh}
+button{font:inherit;font-size:12px;color:var(--ink);background:#fff;border:1px solid var(--line);border-radius:6px;padding:4px 9px;cursor:pointer;transition:border-color .15s,color .15s,background .15s}
 button:hover:not(:disabled){border-color:var(--accent);color:var(--accent)}
-button:disabled{opacity:.45;cursor:default}
+button:disabled{opacity:.4;cursor:default}
 button.primario{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
 button.primario:hover:not(:disabled){background:#4338ca;border-color:#4338ca;color:#fff}
 button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:#fff}
 button.peligro:hover:not(:disabled){border-color:#b5412f;color:#b5412f}
-:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-main{padding-top:16px;padding-bottom:40px}
-.hint{color:var(--muted);font-size:12.5px;margin:0}
-.et{font-weight:600;color:var(--muted);font-size:12.5px}
-/* listas del usuario */
-.listas{position:relative;display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}
-.pills{display:flex;gap:8px;flex-wrap:wrap}
-.pill{display:inline-flex;align-items:center;gap:8px;border-radius:999px;padding:7px 8px 7px 14px;font-weight:500}
-.pill .n{background:var(--soft);color:var(--accent);border-radius:999px;padding:0 8px;font-size:12px;font-weight:600}
-.pill[aria-expanded=true]{background:var(--soft);border-color:var(--accent);color:var(--accent)}
-.nuevaf{display:flex;gap:8px;flex-wrap:wrap}
-.panel{position:absolute;top:calc(100% + 8px);left:0;z-index:25;width:min(440px,100%);background:#fff;border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--sh);padding:14px}
-.ph{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:10px;font-weight:600;font-size:15px}
-.chips{display:flex;flex-wrap:wrap;gap:8px}
-.chip{display:inline-flex;border:1px solid var(--line);border-radius:8px;background:#f8fafc;overflow:hidden}
-.chip button{border:0;border-radius:0;background:none;padding:5px 9px}
-.chip button+button{color:var(--muted);padding-left:7px;border-left:1px solid var(--line)}
-.acciones{display:flex;gap:8px;justify-content:space-between;margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
-/* tarjeta del gráfico */
-.card{background:#fff;border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--sh);overflow:hidden}
-.cabecera{padding:16px 18px 8px}
-.info{margin:0;color:var(--muted);display:flex;gap:12px;align-items:baseline;flex-wrap:wrap}
-.nom{font-size:19px;font-weight:700;color:var(--ink);letter-spacing:-.01em}
-.tick{background:var(--soft);color:var(--accent);font-weight:600;border-radius:6px;padding:1px 8px;font-size:12px}
-.precio{margin-left:auto;font-size:21px;font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums}
-.filtros,.herr{display:flex;flex-wrap:wrap;gap:8px;padding:8px 18px;align-items:center}
-.herr{border-bottom:1px solid var(--line);padding-bottom:10px}
-.herr button{padding:6px 11px;border-radius:8px;font-size:13px}
-.tg{position:relative;display:inline-flex}
+.ib{border:0;background:none;padding:3px 5px;color:var(--muted);border-radius:5px;line-height:0}
+.ib:hover:not(:disabled){background:#e9ecf5;color:var(--accent);border:0}
+input[type=text]{font:inherit;font-size:12.5px;color:var(--ink);background:#fff;border:1px solid var(--line);border-radius:7px;padding:5px 9px;outline:none;min-width:0}
+input[type=text]:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(79,70,229,.15)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.hint{color:var(--muted);font-size:11.5px;margin:0}
+/* barra superior */
+.top{display:flex;align-items:center;gap:10px;padding:0 10px;background:#fff;border-bottom:1px solid var(--line);min-width:0}
+.marca{display:flex;align-items:center;gap:7px;font-weight:700;letter-spacing:-.01em;font-size:14px}
+.buscador{position:relative;width:min(240px,28vw)}
+.buscador svg{position:absolute;left:9px;top:50%;transform:translateY(-50%);color:var(--muted);pointer-events:none}
+.buscador input{width:100%;padding-left:28px}
+.seg{display:inline-flex;gap:1px;background:#f1f3f9;border-radius:7px;padding:2px}
+.seg button{border:0;background:none;padding:3px 7px;border-radius:5px;color:var(--muted)}
+.seg button:hover:not(:disabled){background:#fff;color:var(--ink);border:0}
+.seg button[aria-pressed=true]{background:#fff;color:var(--accent);font-weight:700;box-shadow:0 1px 2px rgba(15,23,42,.12)}
+.info{margin:0;flex:1;min-width:0;display:flex;gap:8px;align-items:baseline;color:var(--muted);overflow:hidden;white-space:nowrap}
+.nom{font-size:14px;font-weight:700;color:var(--ink);overflow:hidden;text-overflow:ellipsis}
+.tick{background:var(--soft);color:var(--accent);font-weight:600;border-radius:5px;padding:0 6px;font-size:11.5px}
+.precio{font-size:15px;font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums}
+.mov{display:none;font-size:15px}
+/* cuerpo: listas | gráfico | herramientas */
+.cuerpo{display:grid;grid-template-columns:236px minmax(0,1fr) 176px;min-height:0}
+.izq,.der{background:#fff;overflow-y:auto;padding:8px}
+.izq{border-right:1px solid var(--line)}
+.der{border-left:1px solid var(--line)}
+.centro{position:relative;min-width:0;min-height:0;background:#fff}
+#main{position:absolute;inset:0;background:#fff}
+.leyenda{position:absolute;left:8px;top:6px;z-index:5;pointer-events:none;font-size:11.5px;line-height:1.5;background:#fff;color:#1b2a3a;opacity:.92;padding:1px 6px;border-radius:5px;max-width:calc(100% - 90px)}
+.sube{color:#1f7a5a}.baja{color:#b5412f}
+.sec{margin-bottom:14px}
+.cab{display:flex;align-items:center;justify-content:space-between;margin:2px 2px 6px}
+.cab h3,.der h3{font-size:11px;font-weight:700;color:var(--muted);margin:0 0 6px;letter-spacing:.03em}
+.cab h3{margin:0}
+.cab .bt{display:flex;gap:2px}
+.nuevaf{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:8px}
+.nuevaf input{flex:1 1 100%}
+/* grupos de listas */
+.lg{border:1px solid var(--line);border-radius:8px;margin-bottom:6px;overflow:hidden}
+.lh{display:flex;align-items:center;gap:4px;padding:3px 4px 3px 6px;cursor:pointer;background:#f8fafc;user-select:none}
+.lh:hover{background:#f1f3f9}
+.lh .caret{width:12px;color:var(--muted);transition:transform .15s;font-size:14px;line-height:1}
+.lg.ab .caret{transform:rotate(90deg)}
+.lh .nm{flex:1;min-width:0;font-weight:600;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lh .cnt{color:var(--accent);background:var(--soft);border-radius:999px;padding:0 6px;font-size:10.5px;font-weight:700}
+.fs{display:flex;align-items:center;border-top:1px solid var(--line)}
+.fs button.sy{flex:1;min-width:0;display:flex;align-items:baseline;justify-content:space-between;gap:6px;text-align:left;border:0;border-radius:0;background:none;padding:4px 8px;font-size:12px}
+.fs button.sy small{color:var(--muted);font-size:10.5px}
+.fs.act button.sy{background:var(--soft);color:var(--accent);font-weight:600}
+.fs button.rm{border:0;border-radius:0;background:none;color:var(--muted);padding:2px 8px;font-size:14px}
+.fs button.rm:hover{color:#b5412f}
+.vacia{padding:6px 8px;border-top:1px solid var(--line)}
+/* panel derecho */
+.der .sec>button,.der .menuDib>button{display:block;width:100%;text-align:left;margin-bottom:5px}
+.der .fila2{display:flex;gap:5px}.der .fila2 button{flex:1;margin-bottom:5px}
+.menuDib{position:relative}
+.flotante{position:absolute;right:calc(100% + 14px);top:-4px;z-index:40;width:280px;background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:var(--sh);padding:5px}
+.der .flotante button{display:flex;align-items:center;gap:11px;width:100%;margin:0;text-align:left;border:0;background:none;padding:7px 9px;border-radius:8px;font-size:12.5px;color:var(--ink)}
+.der .flotante button:hover{background:#f1f3f9;color:var(--ink)}
+.der .flotante button[aria-pressed=true]{background:var(--soft);color:var(--ink)}
+.flotante svg{flex:none;color:var(--accent)}
+.flotante small{display:block;color:var(--muted);font-size:11.5px;margin-top:1px}
+.tg{position:relative;display:block;margin-bottom:5px}
 .tg input{position:absolute;opacity:0;pointer-events:none}
-.tg span{display:inline-flex;align-items:center;gap:7px;padding:6px 12px;border:1px solid var(--line);border-radius:999px;background:#fff;color:var(--muted);cursor:pointer;transition:all .15s;font-size:13px}
-.tg span i{width:9px;height:9px;border-radius:50%;background:var(--c,#94a3b8);opacity:.55}
+.tg span{display:flex;align-items:center;gap:7px;padding:4px 9px;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--muted);cursor:pointer;transition:all .15s;font-size:12px}
+.tg span i{width:8px;height:8px;border-radius:50%;background:var(--c,#94a3b8);opacity:.5}
 .tg input:checked+span{background:var(--soft);border-color:var(--accent);color:var(--ink)}
 .tg input:checked+span i{opacity:1}
-.tg input:focus-visible+span{outline:2px solid var(--accent);outline-offset:2px}
-.menuDib{position:relative}
-.flotante{position:absolute;top:calc(100% + 8px);left:0;z-index:40;width:min(310px,calc(100vw - 40px));background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:var(--sh);padding:6px}
-.herr .flotante button{display:flex;align-items:center;gap:12px;width:100%;text-align:left;border:0;background:none;padding:9px 10px;border-radius:8px;font-size:13px;color:var(--ink)}
-.herr .flotante button:hover{background:#f1f3f9;color:var(--ink)}
-.herr .flotante button[aria-pressed=true]{background:var(--soft);color:var(--ink)}
-.flotante svg{flex:none;color:var(--accent)}
-.flotante small{display:block;color:var(--muted);font-size:12px;margin-top:1px}
-#ayuda{padding:8px 18px 0}
-#main{height:min(74vh,680px);position:relative;background:#fff}
-.leyenda{position:absolute;left:8px;top:6px;z-index:5;pointer-events:none;font-size:12px;line-height:1.5;background:#fff;color:#1b2a3a;opacity:.92;padding:2px 8px;border-radius:6px;max-width:calc(100% - 90px)}
-.sube{color:#1f7a5a}.baja{color:#b5412f}
-/* resultados de las búsquedas */
-details{background:#fff;border:1px solid var(--line);border-radius:12px;margin-bottom:8px;padding:10px 14px}
-summary{cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:10px;font-weight:500}
-details .chips{margin:12px 0 4px}
-@media (max-width:640px){.wrap{padding:0 12px}.precio{margin-left:0}.buscador{max-width:none}}
+.tg input:focus-visible+span{outline:2px solid var(--accent);outline-offset:1px}
+#ayuda{margin-top:6px}
+/* pantallas pequeñas: los paneles se abren como cajones */
+@media (max-width:900px){
+  .mov{display:inline-block}
+  .cuerpo{grid-template-columns:minmax(0,1fr)}
+  .izq,.der{position:fixed;top:44px;bottom:0;z-index:60;width:min(280px,86vw);box-shadow:var(--sh);transition:transform .2s}
+  .izq{left:0;transform:translateX(-105%)}
+  .der{right:0;transform:translateX(105%)}
+  body.m-izq .izq,body.m-der .der{transform:none}
+  .flotante{right:0;left:0;top:calc(100% + 6px);width:auto}
+  .marca b,.info .meta{display:none}
+  .buscador{width:auto;flex:1}
+}
 </style>
 </head>
 <body>
-<header class="top"><div class="wrap fila">
-  <div class="marca">
-    <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="8" width="4" height="10" rx="1.2" fill="#1f7a5a"/><rect x="10" y="4" width="4" height="14" rx="1.2" fill="#b5412f"/><rect x="17" y="9" width="4" height="10" rx="1.2" fill="#4f46e5"/></svg>
-    <h1>Gráficos de bolsa</h1>
-  </div>
+<div class="app">
+<header class="top">
+  <button id="btnListas" class="ib mov" aria-label="Mostrar listas">☰</button>
+  <div class="marca"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="8" width="4" height="10" rx="1.2" fill="#1f7a5a"/><rect x="10" y="4" width="4" height="14" rx="1.2" fill="#b5412f"/><rect x="17" y="9" width="4" height="10" rx="1.2" fill="#4f46e5"/></svg><b>Bolsa</b></div>
   <div class="buscador">
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-    <input type="text" id="q" list="sugs" placeholder="Buscar valor: SAN.MC, AAPL, SAP.DE…" autocomplete="off" aria-label="Valor">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+    <input type="text" id="q" list="sugs" placeholder="Valor: SAN.MC, AAPL, ^IBEX…" autocomplete="off" aria-label="Valor">
     <datalist id="sugs"></datalist>
   </div>
-  <select id="intervalo" aria-label="Duración de cada vela"><option value="1m">Vela de 1 minuto</option><option value="5m">Vela de 5 minutos</option><option value="30m">Vela de 30 minutos</option><option value="1h">Vela de 1 hora</option><option value="4h">Vela de 4 horas</option><option value="1d" selected>Vela de 1 día</option><option value="1wk">Vela de 1 semana</option><option value="1mo">Vela de 1 mes</option></select>
+  <div class="seg" id="intervalos" role="group" aria-label="Duración de cada vela"><button data-i="1m" title="Vela de 1 minuto" aria-pressed="false">1m</button><button data-i="5m" title="Vela de 5 minutos" aria-pressed="false">5m</button><button data-i="30m" title="Vela de 30 minutos" aria-pressed="false">30m</button><button data-i="1h" title="Vela de 1 hora" aria-pressed="false">1h</button><button data-i="4h" title="Vela de 4 horas" aria-pressed="false">4h</button><button data-i="1d" title="Vela de 1 día" aria-pressed="true">D</button><button data-i="1wk" title="Vela de 1 semana" aria-pressed="false">Sem</button><button data-i="1mo" title="Vela de 1 mes" aria-pressed="false">Mes</button></div>
+  <select id="intervalo" hidden aria-hidden="true"><option value="1m">Vela de 1 minuto</option><option value="5m">Vela de 5 minutos</option><option value="30m">Vela de 30 minutos</option><option value="1h">Vela de 1 hora</option><option value="4h">Vela de 4 horas</option><option value="1d" selected>Vela de 1 día</option><option value="1wk">Vela de 1 semana</option><option value="1mo">Vela de 1 mes</option></select>
+  <p id="msg" class="info">Escribe un valor y pulsa Intro.</p>
   <button id="scan" class="primario">Buscar ahora</button>
-</div></header>
-<main class="wrap">
-  <section class="listas" id="barraListas" aria-label="Mis listas">
-    <span class="et">Mis listas</span>
-    <div id="pills" class="pills"></div>
-    <button id="nuevaBtn">+ Nueva lista</button>
-    <div id="formNueva" class="nuevaf" hidden><input type="text" id="nueva" placeholder="Nombre de la lista" aria-label="Nombre de la lista nueva"><button id="crear" class="primario">Crear</button><button id="cancelarNueva">Cancelar</button></div>
-    <button id="refrescar" title="Actualizar listas" aria-label="Actualizar listas">↻</button>
-    <div id="panel" class="panel" hidden></div>
-  </section>
-  <p class="hint" id="estado"></p>
-  <section class="card">
-    <div class="cabecera"><p id="msg" class="info">Escribe un valor y pulsa Intro.</p></div>
-    <div class="filtros">
-      <label class="tg"><input type="checkbox" class="sma" value="50" checked><span><i style="--c:#2f5bd2"></i>Media 50</span></label>
-      <label class="tg"><input type="checkbox" class="sma" value="100"><span><i style="--c:#c9892b"></i>Media 100</span></label>
-      <label class="tg"><input type="checkbox" class="sma" value="200" checked><span><i style="--c:#7a3fa0"></i>Media 200</span></label>
-      <label class="tg"><input type="checkbox" id="showMacd" checked><span><i style="--c:#2f5bd2"></i>MACD</span></label>
-      <label class="tg"><input type="checkbox" id="showVol" checked><span><i style="--c:#1f7a5a"></i>Volumen</span></label>
+  <button id="btnHerr" class="ib mov" aria-label="Mostrar herramientas">⚙</button>
+</header>
+<div class="cuerpo">
+  <aside class="izq" aria-label="Listas">
+    <div class="sec"><div class="cab"><h3>MERCADOS</h3></div><div id="mercados"></div></div>
+    <div class="sec">
+      <div class="cab"><h3>MIS LISTAS</h3><div class="bt">
+        <button id="nuevaBtn" class="ib" title="Nueva lista" aria-label="Nueva lista"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+        <button id="refrescar" class="ib" title="Actualizar listas" aria-label="Actualizar listas">↻</button></div></div>
+      <div id="formNueva" class="nuevaf" hidden><input type="text" id="nueva" placeholder="Nombre de la lista" aria-label="Nombre de la lista nueva"><button id="crear" class="primario">Crear</button><button id="cancelarNueva">Cancelar</button></div>
+      <div id="pills"></div>
     </div>
-    <div class="herr" role="toolbar" aria-label="Herramientas de dibujo">
-      <span class="et">Dibujo</span>
+    <div class="sec" id="resultados" hidden><div class="cab"><h3>RESULTADOS DE LAS BÚSQUEDAS</h3></div><div id="cont"></div></div>
+    <p class="hint" id="estado"></p>
+  </aside>
+  <main class="centro"><div id="main"></div></main>
+  <aside class="der" aria-label="Herramientas">
+    <div class="sec" role="toolbar" aria-label="Herramientas de dibujo">
+      <h3>DIBUJO</h3>
       <div class="menuDib">
         <button id="btnDibujo" class="primario" aria-haspopup="true" aria-expanded="false" aria-controls="menuDibujo">✎ Dibujar ▾</button>
         <div id="menuDibujo" class="flotante" role="menu" aria-label="Elegir dibujo" hidden>
@@ -126,20 +146,25 @@ details .chips{margin:12px 0 4px}
         <button data-tool="horizontal" role="menuitem" aria-pressed="false"><svg width="30" height="30" viewBox="0 0 30 30" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 15h22"/><circle cx="15" cy="15" r="2.2" fill="currentColor"/></svg><span><b>Línea horizontal</b><small>1 clic en el precio deseado</small></span></button>
         <button data-tool="canal" role="menuitem" aria-pressed="false"><svg width="30" height="30" viewBox="0 0 30 30" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 20 25 8M5 27 25 15" /><path d="M5 20v7M25 8v7" stroke-opacity=".35"/></svg><span><b>Canal paralelo</b><small>3 clics: base y anchura</small></span></button>
         <button data-tool="fibonacci" role="menuitem" aria-pressed="false"><svg width="30" height="30" viewBox="0 0 30 30" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h22M4 12h22M4 18h22M4 24h22" stroke-opacity=".9"/><path d="M8 24 22 6" stroke-dasharray="2 3" stroke-width="1.5"/></svg><span><b>Retroceso de Fibonacci</b><small>2 clics: inicio y final del movimiento</small></span></button>
+        <button data-tool="medir" role="menuitem" aria-pressed="false"><svg width="30" height="30" viewBox="0 0 30 30" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="5" y="8" width="20" height="14" rx="1.5" stroke-opacity=".5"/><path d="M9 19 21 11"/><path d="M21 11h-4.5M21 11v4.5"/></svg><span><b>Medir % de variación</b><small>2 clics: cuánto sube o baja en el periodo</small></span></button>
         </div>
       </div>
       <button id="deshacer" disabled title="Deshacer la última acción (Ctrl + Z)">↶ Deshacer</button>
       <button id="borrarSel" class="peligro" disabled>Borrar seleccionado</button>
       <button id="borrarTodo" class="peligro">Borrar todos</button>
+      <p class="hint" id="ayuda"></p>
     </div>
-    <p class="hint" id="ayuda"></p>
-    <div id="main"></div>
-  </section>
-  <section id="resultados" hidden>
-    <h2>Resultados de las búsquedas</h2>
-    <div id="cont"></div>
-  </section>
-</main>
+    <div class="sec">
+      <h3>INDICADORES</h3>
+      <label class="tg"><input type="checkbox" class="sma" value="50" checked><span><i style="--c:#2f5bd2"></i>Media 50</span></label>
+      <label class="tg"><input type="checkbox" class="sma" value="100"><span><i style="--c:#c9892b"></i>Media 100</span></label>
+      <label class="tg"><input type="checkbox" class="sma" value="200" checked><span><i style="--c:#7a3fa0"></i>Media 200</span></label>
+      <label class="tg"><input type="checkbox" id="showMacd" checked><span><i style="--c:#2f5bd2"></i>MACD</span></label>
+      <label class="tg"><input type="checkbox" id="showVol" checked><span><i style="--c:#1f7a5a"></i>Volumen</span></label>
+    </div>
+  </aside>
+</div>
+</div>
 <script>
 const API = "https://bolsa.rafita3883.workers.dev"; // URL de tu Worker de Cloudflare
 const L = LightweightCharts;
@@ -223,21 +248,22 @@ const aXY = pt => { const x = chart.timeScale().logicalToCoordinate(diaALogico(p
 
 // ---------- Herramientas de dibujo ----------
 const FIB = [[0,"#7a8794"],[0.236,"#b5412f"],[0.382,"#c9892b"],[0.5,"#1f7a5a"],[0.618,"#1f8a8a"],[0.786,"#2f5bd2"],[1,"#7a8794"]];
-const NPUNTOS = {tendencia:2, rayo:2, horizontal:1, canal:3, fibonacci:2};
+const NPUNTOS = {tendencia:2, rayo:2, horizontal:1, canal:3, fibonacci:2, medir:2};
 const AYUDA = {tendencia:"Haz clic en el punto inicial y luego en el final.",
   rayo:"Haz clic en el punto inicial y luego en otro punto: la línea se prolonga hacia la derecha.",
   horizontal:"Haz clic en el precio donde quieres la línea.",
   canal:"Haz clic en 2 puntos para la línea base y un tercer clic para fijar la anchura del canal.",
-  fibonacci:"Haz clic en el inicio del movimiento y luego en su final. Esc cancela."};
+  fibonacci:"Haz clic en el inicio del movimiento y luego en su final. Esc cancela.",
+  medir:"Haz clic al inicio y al final del periodo: verás cuánto ha subido o bajado (en % y en precio). Esc cancela."};
 let items = [], sel = -1, tool = null, pts = [], hover = null, drag = null, ignorarClic = false, historial = [];
-const NOMBRES = {tendencia:"Línea de tendencia", rayo:"Rayo", horizontal:"Línea horizontal", canal:"Canal paralelo", fibonacci:"Fibonacci"};
+const NOMBRES = {tendencia:"Línea de tendencia", rayo:"Rayo", horizontal:"Línea horizontal", canal:"Canal paralelo", fibonacci:"Fibonacci", medir:"Medir %"};
 
 const extender = (a,b,W) => { const dx = b.x-a.x; if(Math.abs(dx) < 1e-6) return b;
   const x = dx > 0 ? W : 0; return {x, y: a.y + (b.y-a.y)/dx*(x-a.x)}; };
 
 function formas(it, W){          // segmentos y rellenos de un dibujo, en píxeles
   const P = it.p.map(aXY); if(!P.length || P.some(q => !q)) return null;
-  const t = it.tipo, segs = [], fills = [], puntos = P.slice();
+  const t = it.tipo, segs = [], fills = [], puntos = P.slice(), etiquetas = [];
   if(t === "tendencia" && P.length >= 2) segs.push({a:P[0], b:P[1]});
   if(t === "rayo" && P.length >= 2) segs.push({a:P[0], b:extender(P[0],P[1],W)});
   if(t === "horizontal") segs.push({a:{x:0,y:P[0].y}, b:{x:W,y:P[0].y}, txt:it.p[0].p.toFixed(2), tx:W-60});
@@ -259,10 +285,21 @@ function formas(it, W){          // segmentos y rellenos de un dibujo, en píxel
       segs.push({a:{x:x0,y:ys[i]}, b:{x:W,y:ys[i]}, col, txt:`${lv} (${(b.p+(a.p-b.p)*lv).toFixed(2)})`, tx:x0+4, w:1.5}); });
     segs.push({a:P[0], b:P[1], dash:true, w:1, hit:false});
   }
-  return {segs, fills, puntos};
+  if(t === "medir" && P.length >= 2){
+    const [a,b] = it.p, sube = b.p >= a.p, col = sube ? "#1f7a5a" : "#b5412f";
+    const x0 = Math.min(P[0].x,P[1].x), x1 = Math.max(P[0].x,P[1].x), y0 = Math.min(P[0].y,P[1].y), y1 = Math.max(P[0].y,P[1].y);
+    fills.push({rect:[x0, y0, x1-x0, y1-y0], alpha:.12, col});
+    segs.push({a:{x:x0,y:y0}, b:{x:x1,y:y0}, col, w:1}, {a:{x:x1,y:y0}, b:{x:x1,y:y1}, col, w:1},
+              {a:{x:x1,y:y1}, b:{x:x0,y:y1}, col, w:1}, {a:{x:x0,y:y1}, b:{x:x0,y:y0}, col, w:1}, {a:P[0], b:P[1], col, w:2});
+    const pct = (b.p-a.p)/a.p*100, dif = b.p-a.p, dias = Math.abs(b.d-a.d), velas = Math.round(Math.abs(diaALogico(b.d)-diaALogico(a.d)));
+    const dur = dias >= 1 ? `${Math.round(dias)} d` : dias*24 >= 1 ? `${(dias*24).toFixed(1).replace(".",",")} h` : `${Math.round(dias*1440)} min`;
+    etiquetas.push({x:(x0+x1)/2, y:sube ? y0 : y1, arriba:sube, col,
+      lineas:[`${pct >= 0 ? "+" : ""}${pct.toFixed(2)}%   (${dif >= 0 ? "+" : ""}${dif.toFixed(Math.abs(dif) < 1 ? 4 : 2)})`, `${velas} velas · ${dur}`]});
+  }
+  return {segs, fills, puntos, etiquetas};
 }
 
-function pintar(ctx, W){
+function pintar(ctx, W, H){
   const lista = items.map((it,i) => [it, i === sel, false]);
   if(tool && pts.length && hover) lista.push([{tipo:tool, p:[...pts, hover]}, false, true]);
   for(const [it, act, vista] of lista){
@@ -277,6 +314,11 @@ function pintar(ctx, W){
       ctx.setLineDash(vista || s.dash ? [6,4] : []);
       ctx.beginPath(); ctx.moveTo(s.a.x,s.a.y); ctx.lineTo(s.b.x,s.b.y); ctx.stroke();
       if(s.txt) ctx.fillText(s.txt, s.tx, s.a.y-4); });
+    f.etiquetas.forEach(e => { ctx.setLineDash([]); ctx.font = "600 12px Inter, system-ui, sans-serif";
+      const ancho = Math.max(...e.lineas.map(l => { const m = ctx.measureText(l); return (m && m.width) || l.length*7; })) + 16, alto = e.lineas.length*16 + 8;
+      const x = Math.max(2, Math.min(W-ancho-2, e.x-ancho/2)), y = Math.max(2, Math.min(H-alto-2, e.arriba ? e.y-alto-6 : e.y+6));
+      ctx.fillStyle = e.col; ctx.beginPath(); if(ctx.roundRect) ctx.roundRect(x, y, ancho, alto, 6); else ctx.rect(x, y, ancho, alto); ctx.fill();
+      ctx.fillStyle = "#fff"; e.lineas.forEach((l,i) => ctx.fillText(l, x+8, y+16+i*16-3)); });
     if(act){ ctx.setLineDash([]); ctx.fillStyle = TRAZO;
       f.puntos.forEach(q => { ctx.beginPath(); ctx.arc(q.x,q.y,5,0,Math.PI*2); ctx.fill(); }); }
     ctx.restore();
@@ -284,7 +326,7 @@ function pintar(ctx, W){
 }
 
 class Dibujos {   // "primitiva": se pinta dentro del panel de precios, siguiendo el zoom y el desplazamiento
-  constructor(){ this._v = {zOrder:() => "top", renderer:() => ({draw: target => target.useMediaCoordinateSpace(({context, mediaSize}) => pintar(context, mediaSize.width))})}; }
+  constructor(){ this._v = {zOrder:() => "top", renderer:() => ({draw: target => target.useMediaCoordinateSpace(({context, mediaSize}) => pintar(context, mediaSize.width, mediaSize.height))})}; }
   attached(p){ this.requestUpdate = p.requestUpdate; }
   detached(){}
   updateAllViews(){}
@@ -476,71 +518,54 @@ async function api(ruta, o = {}) {
   return r.json();
 }
 const GENERADA = /^(Compra|Venta) - \d{4}-\d{2}-\d{2}$/;   // listas creadas por las búsquedas automáticas
-let listas = {}, listaAbierta = null;
+const MERCADOS = [
+  {n:"Índices", v:[["^GSPC","S&P 500"],["^NDX","Nasdaq 100"],["^IBEX","IBEX 35"],["^GDAXI","DAX 40"],["^MDAXI","MDAX"],["^STOXX50E","Euro Stoxx 50"],["^FCHI","CAC 40"],["^FTSE","FTSE 100"],["^AEX","AEX"],["^SSMI","SMI"],["^DJI","Dow Jones"],["^IXIC","Nasdaq Composite"],["^RUT","Russell 2000"],["^N225","Nikkei 225"],["^HSI","Hang Seng"]]},
+  {n:"Cripto", v:[["BTC-USD","Bitcoin / USD"]]}];
+let listas = {}; const abiertas = new Set(["m:Índices"]);
 const estado = t => $("estado").textContent = t;
 async function guardar(){ try{ await api("/lists",{method:"PUT",body:JSON.stringify(listas)}); estado(""); }catch(e){ estado("No se pudo guardar: "+e.message); } }
 async function cargarListas(){ try{ listas = await api("/lists"); dibujar(); estado(""); }catch(e){ estado("No se pudieron cargar las listas: "+e.message); } }
 const el = (tag, cls, txt) => { const e = document.createElement(tag); if(cls) e.className = cls; if(txt !== undefined) e.textContent = txt; return e; };
+const icono = (titulo, svg, fn, desactivado) => { const b = el("button", "ib"); b.title = titulo; b.setAttribute("aria-label", titulo); b.innerHTML = svg; b.disabled = !!desactivado;
+  b.addEventListener("click", e => { e.stopPropagation(); fn(); }); return b; };
+const SVG_MAS = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
+const SVG_BASURA = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>';
 
-function chipsDe(n){
-  const c = el("div", "chips");
-  if(!listas[n].length) c.append(el("span", "hint", "Lista vacía. Abre un gráfico y pulsa Añadir."));
-  listas[n].forEach(v => {
-    const ch = el("span", "chip");
-    const a = el("button", "", v); a.onclick = () => { $("q").value = v; load(v); };
-    const x = el("button", "", "×"); x.setAttribute("aria-label", "Quitar " + v);
-    x.onclick = () => { listas[n] = listas[n].filter(z => z !== v); guardar(); dibujar(); };
-    ch.append(a, x); c.append(ch); });
-  return c; }
-function borrarLista(n){ if(confirm(`¿Eliminar la lista "${n}" y todos sus valores?`)){ delete listas[n]; if(listaAbierta === n) listaAbierta = null; guardar(); dibujar(); } }
+function grupo(id, titulo, cuenta, acciones, filas){
+  const g = el("div", "lg" + (abiertas.has(id) ? " ab" : "")), h = el("div", "lh");
+  h.append(el("span", "caret", "›"), el("span", "nm", titulo), el("span", "cnt", String(cuenta)), ...acciones);
+  h.addEventListener("click", () => { abiertas.has(id) ? abiertas.delete(id) : abiertas.add(id); dibujar(); });
+  g.append(h); if(abiertas.has(id)) g.append(...filas); return g; }
+function fila(simbolo, nombre, quitar){
+  const f = el("div", "fs" + (simbolo === sym ? " act" : "")), b = el("button", "sy");
+  b.append(el("span", "", nombre || simbolo)); if(nombre) b.append(el("small", "", simbolo));
+  b.addEventListener("click", () => { $("q").value = simbolo; load(simbolo); cerrarPanelesMovil(); });
+  f.append(b);
+  if(quitar){ const x = el("button", "rm", "×"); x.title = "Quitar de la lista"; x.setAttribute("aria-label", "Quitar " + simbolo); x.addEventListener("click", quitar); f.append(x); }
+  return f; }
+function borrarLista(n){ if(confirm(`¿Eliminar la lista "${n}" y todos sus valores?`)){ delete listas[n]; abiertas.delete("l:" + n); abiertas.delete("g:" + n); guardar(); dibujar(); } }
 
 function dibujar(){
-  const nombres = Object.keys(listas), mias = nombres.filter(n => !GENERADA.test(n)), gen = nombres.filter(n => GENERADA.test(n));
-  // listas del usuario: botones arriba, con desplegable
-  const pills = $("pills"); pills.innerHTML = "";
-  if(!mias.length) pills.append(el("span", "hint", "Aún no tienes listas."));
+  const nombres = Object.keys(listas), mias = nombres.filter(n => !GENERADA.test(n)), gen = nombres.filter(n => GENERADA.test(n)).sort().reverse();
+  const m = $("mercados"); m.innerHTML = "";
+  MERCADOS.forEach(g => m.append(grupo("m:" + g.n, g.n, g.v.length, [], g.v.map(([s, n]) => fila(s, n)))));
+  const u = $("pills"); u.innerHTML = "";
+  if(!mias.length) u.append(el("p", "hint", "Aún no tienes listas. Pulsa + para crear una."));
   mias.forEach(n => {
-    const b = el("button", "pill"); b.dataset.n = n; b.setAttribute("aria-expanded", String(listaAbierta === n));
-    b.append(el("span", "", n), el("span", "n", String(listas[n].length)));
-    b.onclick = () => { listaAbierta = listaAbierta === n ? null : n; dibujar(); };
-    pills.append(b); });
-  // desplegable de la lista abierta
-  const p = $("panel");
-  if(!listaAbierta || !listas[listaAbierta] || GENERADA.test(listaAbierta)){ listaAbierta = null; p.hidden = true; p.innerHTML = ""; }
-  else {
-    const n = listaAbierta; p.hidden = false; p.innerHTML = "";
-    const h = el("div", "ph"); h.append(el("span", "", n), el("span", "hint", listas[n].length + (listas[n].length === 1 ? " valor" : " valores")));
-    const acc = el("div", "acciones");
-    const add = el("button", "", sym ? `+ Añadir ${sym}` : "+ Añadir el valor del gráfico"); add.disabled = !sym || listas[n].includes(sym);
-    add.onclick = () => { listas[n].push(sym); guardar(); dibujar(); };
-    const del = el("button", "peligro", "Eliminar lista"); del.onclick = () => borrarLista(n);
-    acc.append(add, del); p.append(h, chipsDe(n), acc);
-    const pill = [...pills.children].find(x => x.dataset && x.dataset.n === n);
-    if(pill){ const barra = $("barraListas").getBoundingClientRect(), r = pill.getBoundingClientRect();
-      p.style.left = Math.max(0, Math.min(r.left - barra.left, barra.width - p.offsetWidth)) + "px"; }
-  }
-  // listas generadas por las búsquedas: sección aparte, debajo del gráfico
+    const add = icono(sym ? `Añadir ${sym} a la lista` : "Abre un gráfico para añadirlo", SVG_MAS, () => { listas[n].push(sym); abiertas.add("l:" + n); guardar(); dibujar(); }, !sym || listas[n].includes(sym));
+    const del = icono("Eliminar la lista", SVG_BASURA, () => borrarLista(n));
+    const filas = listas[n].length ? listas[n].map(v => fila(v, "", () => { listas[n] = listas[n].filter(z => z !== v); guardar(); dibujar(); })) : [el("p", "hint vacia", "Lista vacía. Abre un gráfico y pulsa +.")];
+    u.append(grupo("l:" + n, n, listas[n].length, [add, del], filas)); });
   const c = $("cont"); c.innerHTML = ""; $("resultados").hidden = !gen.length;
-  gen.sort().reverse().forEach(n => {
-    const d = document.createElement("details"); d.open = abiertas.has(n);
-    d.addEventListener("toggle", () => d.open ? abiertas.add(n) : abiertas.delete(n));
-    const s = document.createElement("summary"); s.append(el("span", "", `${n} (${listas[n].length})`));
-    const del = el("button", "peligro", "Eliminar lista"); del.onclick = e => { e.preventDefault(); borrarLista(n); };
-    s.append(del); d.append(s, chipsDe(n)); c.append(d); });
+  gen.forEach(n => c.append(grupo("g:" + n, n, listas[n].length, [icono("Eliminar la lista", SVG_BASURA, () => borrarLista(n))],
+    listas[n].map(v => fila(v, "", () => { listas[n] = listas[n].filter(z => z !== v); guardar(); dibujar(); })))));
 }
-const abiertas = new Set();
-$("pills").addEventListener("click", e => e.stopPropagation());
-$("panel").addEventListener("click", e => e.stopPropagation());
-$("formNueva").addEventListener("click", e => e.stopPropagation());
-document.addEventListener("click", () => { if(listaAbierta){ listaAbierta = null; dibujar(); } });
-document.addEventListener("keydown", e => { if(e.key === "Escape" && listaAbierta){ listaAbierta = null; dibujar(); } });
 
-$("nuevaBtn").addEventListener("click", e => { e.stopPropagation(); $("formNueva").hidden = false; $("nuevaBtn").hidden = true; $("nueva").focus(); });
-$("cancelarNueva").addEventListener("click", () => { $("formNueva").hidden = true; $("nuevaBtn").hidden = false; $("nueva").value = ""; });
+$("nuevaBtn").addEventListener("click", () => { $("formNueva").hidden = !$("formNueva").hidden; if(!$("formNueva").hidden) $("nueva").focus(); });
+$("cancelarNueva").addEventListener("click", () => { $("formNueva").hidden = true; $("nueva").value = ""; });
 function crearLista(){ const n = $("nueva").value.trim();
   if(!n || listas[n]) { estado(n ? "Ya existe una lista con ese nombre." : "Escribe un nombre."); return; }
-  listas[n] = []; listaAbierta = n; $("nueva").value = ""; $("formNueva").hidden = true; $("nuevaBtn").hidden = false;
-  guardar(); dibujar(); }
+  listas[n] = []; abiertas.add("l:" + n); $("nueva").value = ""; $("formNueva").hidden = true; guardar(); dibujar(); }
 $("crear").addEventListener("click", crearLista);
 $("nueva").addEventListener("keydown", e => { if(e.key === "Enter") crearLista(); });
 $("refrescar").addEventListener("click", cargarListas);
@@ -548,6 +573,14 @@ $("scan").addEventListener("click", async () => { try{
   const r = await api("/scan", {method:"POST"});
   estado(r.ok ? "Búsqueda lanzada. Tarda unos minutos: recibirás los resultados por Telegram y aparecerán como listas nuevas." : "No se pudo lanzar la búsqueda (código " + r.status + ").");
 }catch(e){ estado("No se pudo lanzar la búsqueda: " + e.message); } });
+
+// ---------- Duración de vela (botones compactos) y paneles en pantallas pequeñas ----------
+document.querySelectorAll("#intervalos button").forEach(b => b.addEventListener("click", () => {
+  $("intervalo").value = b.dataset.i; document.querySelectorAll("#intervalos button").forEach(x => x.setAttribute("aria-pressed", String(x === b)));
+  if(sym) load(sym); }));
+const cerrarPanelesMovil = () => document.body.classList.remove("m-izq", "m-der");
+$("btnListas").addEventListener("click", () => { document.body.classList.toggle("m-izq"); document.body.classList.remove("m-der"); });
+$("btnHerr").addEventListener("click", () => { document.body.classList.toggle("m-der"); document.body.classList.remove("m-izq"); });
 botones();
 cargarListas();
 </script>

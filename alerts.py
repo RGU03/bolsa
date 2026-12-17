@@ -10,7 +10,9 @@ import requests
 MADRID = ZoneInfo("Europe/Madrid")
 MAX_WORKERS = int(os.environ.get("MAX_WORKERS", 6))
 LISTA_BUSQUEDA = re.compile(r"(Compra|Venta) - \d{4}-\d{2}-\d{2}")
-WORKER, KEY = os.environ.get("WORKER_URL", "").rstrip("/"), os.environ.get("APP_KEY", "")
+WORKER = os.environ.get("WORKER_URL", "").strip().rstrip("/")
+if WORKER and not WORKER.startswith("http"): WORKER = "https://" + WORKER
+KEY = os.environ.get("APP_KEY", "").strip()
 S = requests.Session()
 S.headers.update({"User-Agent": "Mozilla/5.0"})
 
@@ -126,7 +128,7 @@ def scan2(m, hi, lo, f):
 def procesar(arg):
     sym, h1, h2 = arg
     d = datos(sym)
-    if not d or len(d["c"]) < 90: return None
+    if not d or len(d["c"]) < 90: return ("__SIN_DATOS__", sym)
     m = macd(d["c"])
     r1 = scan1(m, d["l"]) if h1 else None
     r2 = scan2(m, d["h"], d["l"], d["f"]) if h2 else None
@@ -168,14 +170,18 @@ def main():
         uni = idx | scr | extra
     tareas = [(s, s in uni, s in favs) for s in sorted(uni | set(favs))]
     print(f"{len(tareas)} valores ({len(favs)} favoritos)", flush=True)
-    res1, res2 = [], []
+    res1, res2, sin_datos = [], [], []
     with ThreadPoolExecutor(MAX_WORKERS) as ex:
         for i, r in enumerate(ex.map(procesar, tareas), 1):
             if i % 500 == 0: print(f"{i}/{len(tareas)}", flush=True)
             if not r: continue
+            if r[0] == "__SIN_DATOS__": sin_datos.append(r[1]); continue
             if r[4]: res1.append(r)
             if r[5]: res2.append(r)
 
+    de = [x[0] for x in tareas if x[0].endswith(".DE")]; de_mal = [x for x in sin_datos if x.endswith(".DE")]
+    print(f"Sin datos: {len(sin_datos)} valores. Xetra (.DE): {len(de) - len(de_mal)} con datos de {len(de)}.", flush=True)
+    if de_mal: print("Xetra sin datos (puedes quitarlos de universo_extra.txt):", " ".join(de_mal[:60]), flush=True)
     if h1:
         txt = f"Compra - {hoy} (divergencia alcista en el MACD)\n" + ("\n".join(
             f"{r[0]} – {r[1]} · {r[2]:.2f} {r[3]} · mín. precio {r[4][2]:.2f} → {r[4][3]:.2f}" for r in res1)

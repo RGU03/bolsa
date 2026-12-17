@@ -174,3 +174,20 @@ ZIL2.DE
 GFT.DE
 BIO3.DE
 DRW3.DE
+# Índices principales y bitcoin (símbolos de Yahoo)
+^GSPC
+^NDX
+^DJI
+^IXIC
+^RUT
+^IBEX
+^GDAXI
+^MDAXI
+^STOXX50E
+^FCHI
+^FTSE
+^AEX
+^SSMI
+^N225
+^HSI
+BTC-USD
