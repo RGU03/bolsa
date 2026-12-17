@@ -74,15 +74,12 @@ input[type=text]:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(79,7
 .fs button.rm:hover{color:#b5412f}
 .vacia{padding:6px 8px;border-top:1px solid var(--line)}
 /* panel derecho */
-.der .sec>button,.der .menuDib>button{display:block;width:100%;text-align:left;margin-bottom:5px}
+.der .sec>button{display:block;width:100%;text-align:left;margin-bottom:5px}
 .der .fila2{display:flex;gap:5px}.der .fila2 button{flex:1;margin-bottom:5px}
-.menuDib{position:relative}
-.flotante{position:absolute;right:calc(100% + 14px);top:-4px;z-index:40;width:280px;background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:var(--sh);padding:5px}
-.der .flotante button{display:flex;align-items:center;gap:11px;width:100%;margin:0;text-align:left;border:0;background:none;padding:7px 9px;border-radius:8px;font-size:12.5px;color:var(--ink)}
-.der .flotante button:hover{background:#f1f3f9;color:var(--ink)}
-.der .flotante button[aria-pressed=true]{background:var(--soft);color:var(--ink)}
-.flotante svg{flex:none;color:var(--accent)}
-.flotante small{display:block;color:var(--muted);font-size:11.5px;margin-top:1px}
+.tools{display:flex;flex-direction:column;gap:4px;margin-bottom:8px}
+.der .tools button{display:flex;align-items:center;gap:8px;width:100%;margin:0;text-align:left;padding:5px 8px}
+.tools svg{flex:none;color:var(--accent)}
+.der .tools button[aria-pressed=true] svg{color:#fff}
 .tg{position:relative;display:block;margin-bottom:5px}
 .tg input{position:absolute;opacity:0;pointer-events:none}
 .tg span{display:flex;align-items:center;gap:7px;padding:4px 9px;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--muted);cursor:pointer;transition:all .15s;font-size:12px}
@@ -91,6 +88,7 @@ input[type=text]:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(79,7
 .tg input:checked+span i{opacity:1}
 .tg input:focus-visible+span{outline:2px solid var(--accent);outline-offset:1px}
 #ayuda{margin-top:6px}
+#ayuda:empty{display:none}
 /* pantallas pequeñas: los paneles se abren como cajones */
 @media (max-width:900px){
   .mov{display:inline-block}
@@ -99,7 +97,6 @@ input[type=text]:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(79,7
   .izq{left:0;transform:translateX(-105%)}
   .der{right:0;transform:translateX(105%)}
   body.m-izq .izq,body.m-der .der{transform:none}
-  .flotante{right:0;left:0;top:calc(100% + 6px);width:auto}
   .marca b,.info .meta{display:none}
   .buscador{width:auto;flex:1}
 }
@@ -138,16 +135,13 @@ input[type=text]:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(79,7
   <aside class="der" aria-label="Herramientas">
     <div class="sec" role="toolbar" aria-label="Herramientas de dibujo">
       <h3>DIBUJO</h3>
-      <div class="menuDib">
-        <button id="btnDibujo" class="primario" aria-haspopup="true" aria-expanded="false" aria-controls="menuDibujo">✎ Dibujar ▾</button>
-        <div id="menuDibujo" class="flotante" role="menu" aria-label="Elegir dibujo" hidden>
-        <button data-tool="tendencia" role="menuitem" aria-pressed="false"><svg width="30" height="30" viewBox="0 0 30 30" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 23 25 7"/><circle cx="5" cy="23" r="2.2" fill="currentColor"/><circle cx="25" cy="7" r="2.2" fill="currentColor"/></svg><span><b>Línea de tendencia</b><small>2 clics: inicio y final</small></span></button>
-        <button data-tool="rayo" role="menuitem" aria-pressed="false"><svg width="30" height="30" viewBox="0 0 30 30" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 23 25 9"/><path d="M25 9l2-1.4" stroke-dasharray="2 3"/><circle cx="5" cy="23" r="2.2" fill="currentColor"/></svg><span><b>Rayo</b><small>2 clics, se prolonga a la derecha</small></span></button>
-        <button data-tool="horizontal" role="menuitem" aria-pressed="false"><svg width="30" height="30" viewBox="0 0 30 30" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 15h22"/><circle cx="15" cy="15" r="2.2" fill="currentColor"/></svg><span><b>Línea horizontal</b><small>1 clic en el precio deseado</small></span></button>
-        <button data-tool="canal" role="menuitem" aria-pressed="false"><svg width="30" height="30" viewBox="0 0 30 30" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 20 25 8M5 27 25 15" /><path d="M5 20v7M25 8v7" stroke-opacity=".35"/></svg><span><b>Canal paralelo</b><small>3 clics: base y anchura</small></span></button>
-        <button data-tool="fibonacci" role="menuitem" aria-pressed="false"><svg width="30" height="30" viewBox="0 0 30 30" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h22M4 12h22M4 18h22M4 24h22" stroke-opacity=".9"/><path d="M8 24 22 6" stroke-dasharray="2 3" stroke-width="1.5"/></svg><span><b>Retroceso de Fibonacci</b><small>2 clics: inicio y final del movimiento</small></span></button>
-        <button data-tool="medir" role="menuitem" aria-pressed="false"><svg width="30" height="30" viewBox="0 0 30 30" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="5" y="8" width="20" height="14" rx="1.5" stroke-opacity=".5"/><path d="M9 19 21 11"/><path d="M21 11h-4.5M21 11v4.5"/></svg><span><b>Medir % de variación</b><small>2 clics: cuánto sube o baja en el periodo</small></span></button>
-        </div>
+      <div class="tools">
+        <button data-tool="tendencia" aria-pressed="false" title="2 clics: inicio y final"><svg width="20" height="20" viewBox="0 0 30 30" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 23 25 7"/><circle cx="5" cy="23" r="2.2" fill="currentColor"/><circle cx="25" cy="7" r="2.2" fill="currentColor"/></svg><span>Línea de tendencia</span></button>
+        <button data-tool="rayo" aria-pressed="false" title="2 clics, se prolonga a la derecha"><svg width="20" height="20" viewBox="0 0 30 30" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 23 25 9"/><path d="M25 9l2-1.4" stroke-dasharray="2 3"/><circle cx="5" cy="23" r="2.2" fill="currentColor"/></svg><span>Rayo</span></button>
+        <button data-tool="horizontal" aria-pressed="false" title="1 clic en el precio deseado"><svg width="20" height="20" viewBox="0 0 30 30" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 15h22"/><circle cx="15" cy="15" r="2.2" fill="currentColor"/></svg><span>Línea horizontal</span></button>
+        <button data-tool="canal" aria-pressed="false" title="3 clics: base y anchura"><svg width="20" height="20" viewBox="0 0 30 30" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 20 25 8M5 27 25 15" /><path d="M5 20v7M25 8v7" stroke-opacity=".35"/></svg><span>Canal paralelo</span></button>
+        <button data-tool="fibonacci" aria-pressed="false" title="2 clics: inicio y final del movimiento"><svg width="20" height="20" viewBox="0 0 30 30" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h22M4 12h22M4 18h22M4 24h22" stroke-opacity=".9"/><path d="M8 24 22 6" stroke-dasharray="2 3" stroke-width="1.5"/></svg><span>Fibonacci</span></button>
+        <button data-tool="medir" aria-pressed="false" title="2 clics: cuánto sube o baja en el periodo"><svg width="20" height="20" viewBox="0 0 30 30" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="5" y="8" width="20" height="14" rx="1.5" stroke-opacity=".5"/><path d="M9 19 21 11"/><path d="M21 11h-4.5M21 11v4.5"/></svg><span>Medir % variación</span></button>
       </div>
       <button id="deshacer" disabled title="Deshacer la última acción (Ctrl + Z)">↶ Deshacer</button>
       <button id="borrarSel" class="peligro" disabled>Borrar seleccionado</button>
@@ -348,19 +342,17 @@ function golpe(x, y){   // dibujo más cercano al clic (o -1)
 function botones(){
   document.querySelectorAll("[data-tool]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.tool === tool)));
   $("borrarSel").disabled = sel < 0;
-  $("btnDibujo").setAttribute("aria-pressed", String(!!tool));
-  $("btnDibujo").textContent = (tool ? "✎ " + NOMBRES[tool] : "✎ Dibujar") + " ▾";
   $("deshacer").disabled = !historial.length && !(tool && pts.length);
-  $("ayuda").textContent = tool ? AYUDA[tool] : "Elige una herramienta para dibujar. Sin herramienta: clic en un dibujo para seleccionarlo, arrástralo para moverlo y arrastra sus círculos para modificarlo."; }
+  $("ayuda").textContent = tool ? AYUDA[tool] : ""; }
 document.querySelectorAll("[data-tool]").forEach(b => b.addEventListener("click", () => {
-  tool = tool === b.dataset.tool ? null : b.dataset.tool; pts = []; hover = null; sel = -1; cerrarMenu(); botones(); redibujar(); }));
+  tool = tool === b.dataset.tool ? null : b.dataset.tool; pts = []; hover = null; sel = -1; botones(); redibujar(); }));
 $("borrarSel").addEventListener("click", borrarSel);
 $("borrarTodo").addEventListener("click", () => { if(items.length && confirm("¿Borrar todos los dibujos de este valor?")){ recordar(); items = []; sel = -1; botones(); redibujar(); guardarDibujos(); } });
 function borrarSel(){ if(sel < 0) return; recordar(); items.splice(sel,1); sel = -1; botones(); redibujar(); guardarDibujos(); }
 document.addEventListener("keydown", e => {
   if(/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) return;
   if((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z"){ e.preventDefault(); deshacer(); return; }
-  if(e.key === "Escape"){ cerrarMenu(); tool = null; pts = []; hover = null; sel = -1; botones(); redibujar(); }
+  if(e.key === "Escape"){ tool = null; pts = []; hover = null; sel = -1; botones(); redibujar(); }
   if((e.key === "Delete" || e.key === "Backspace") && sel >= 0){ e.preventDefault(); borrarSel(); } });
 
 function puntoDe(param){   // clic/ratón -> {d: día, p: precio}, solo en el panel de precios
@@ -375,7 +367,7 @@ chart.subscribeClick(param => {
   else if(param.point && (param.paneIndex === undefined || param.paneIndex === 0)){ sel = golpe(param.point.x, param.point.y); botones(); redibujar(); } });
 chart.subscribeCrosshairMove(param => { if(!tool || !pts.length) return; hover = puntoDe(param); redibujar(); });
 
-// ---------- Deshacer y menú flotante de dibujos ----------
+// ---------- Deshacer dibujos ----------
 function recordar(){ historial.push(JSON.stringify(items)); if(historial.length > 50) historial.shift(); botones(); }
 function deshacer(){
   if(tool && pts.length){ pts.pop(); hover = null; botones(); redibujar(); return; }   // primero, el último punto a medio colocar
@@ -383,10 +375,6 @@ function deshacer(){
   items = JSON.parse(historial.pop()); sel = -1; pts = []; hover = null;
   botones(); redibujar(); guardarDibujos(); }
 $("deshacer").addEventListener("click", deshacer);
-function cerrarMenu(){ $("menuDibujo").hidden = true; $("btnDibujo").setAttribute("aria-expanded", "false"); }
-$("btnDibujo").addEventListener("click", e => { e.stopPropagation();
-  const abrir = $("menuDibujo").hidden; $("menuDibujo").hidden = !abrir; $("btnDibujo").setAttribute("aria-expanded", String(abrir)); });
-document.addEventListener("click", e => { if(!e.target.closest(".menuDib")) cerrarMenu(); });
 
 // ---------- Editar dibujos arrastrando ----------
 const pxAPunto = (x,y) => { const l = chart.timeScale().coordinateToLogical(x), pr = candles.coordinateToPrice(y);
@@ -519,7 +507,7 @@ async function api(ruta, o = {}) {
 }
 const GENERADA = /^(Compra|Venta) - \d{4}-\d{2}-\d{2}$/;   // listas creadas por las búsquedas automáticas
 const MERCADOS = [
-  {n:"Índices", v:[["^GSPC","S&P 500"],["^NDX","Nasdaq 100"],["^IBEX","IBEX 35"],["^GDAXI","DAX 40"],["^MDAXI","MDAX"],["^STOXX50E","Euro Stoxx 50"],["^FCHI","CAC 40"],["^FTSE","FTSE 100"],["^AEX","AEX"],["^SSMI","SMI"],["^DJI","Dow Jones"],["^IXIC","Nasdaq Composite"],["^RUT","Russell 2000"],["^N225","Nikkei 225"],["^HSI","Hang Seng"]]},
+  {n:"Índices", v:[["^GSPC","S&P 500"],["^NDX","Nasdaq 100"],["^IBEX","IBEX 35"],["^GDAXI","DAX 40"],["^MDAXI","MDAX"],["^STOXX50E","Euro Stoxx 50"],["^FCHI","CAC 40"],["^FTSE","FTSE 100"],["^AEX","AEX"],["^SSMI","SMI"],["^DJI","Dow Jones"],["^IXIC","Nasdaq Composite"],["^RUT","Russell 2000"],["^N225","Nikkei 225"],["^HSI","Hang Seng"],["DX-Y.NYB","Índice dólar (DXY)"],["EURUSD=X","EUR / USD"]]},
   {n:"Cripto", v:[["BTC-USD","Bitcoin / USD"]]}];
 let listas = {}; const abiertas = new Set(["m:Índices"]);
 const estado = t => $("estado").textContent = t;

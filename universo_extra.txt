@@ -174,7 +174,7 @@ ZIL2.DE
 GFT.DE
 BIO3.DE
 DRW3.DE
-# Índices principales y bitcoin (símbolos de Yahoo)
+# Índices principales, índice dólar, EUR/USD y bitcoin (símbolos de Yahoo)
 ^GSPC
 ^NDX
 ^DJI
@@ -191,3 +191,5 @@ DRW3.DE
 ^N225
 ^HSI
 BTC-USD
+DX-Y.NYB
+EURUSD=X
