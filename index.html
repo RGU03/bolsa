@@ -87,8 +87,33 @@ input[type=text]:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(79,7
 .tg input:checked+span{background:var(--soft);border-color:var(--accent);color:var(--ink)}
 .tg input:checked+span i{opacity:1}
 .tg input:focus-visible+span{outline:2px solid var(--accent);outline-offset:1px}
+.leg{line-height:1.7;margin-top:2px}
+.leg i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;vertical-align:-1px}
 #ayuda{margin-top:6px}
 #ayuda:empty{display:none}
+/* ventanas flotantes (resultados, último día, datos de la empresa) */
+.vent{position:fixed;z-index:100;background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:var(--sh);max-height:82vh;max-width:calc(100vw - 16px);display:flex;flex-direction:column}
+.vh{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:7px 8px 7px 14px;border-bottom:1px solid var(--line);cursor:move;font-size:13px;user-select:none}
+.vc{padding:12px 14px 14px;overflow:auto;font-size:12.5px}
+.vc h4{margin:14px 0 6px;font-size:12px;color:var(--muted);font-weight:700}
+.vc h4:first-child{margin-top:0}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:5px 16px}
+.kv .k{color:var(--muted)}.kv .v{text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
+.bueno{color:#1f7a5a}.malo{color:#b5412f}
+.vc a{color:var(--accent);text-decoration:none;font-weight:500}.vc a:hover{text-decoration:underline}
+.enlaces{display:flex;flex-direction:column;gap:7px;margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+.vc button.enl{align-self:flex-start}
+.tb{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+.tb th,.tb td{padding:4px 8px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+.tb th{color:var(--muted);font-weight:600}
+.tb th:first-child,.tb td:first-child{text-align:left;position:sticky;left:0;background:#fff}
+.tabla{overflow-x:auto}
+.pest{display:flex;gap:4px;margin:2px 0 8px}
+.noti{margin:0;padding-left:20px}.noti li{margin-bottom:7px}.noti small{display:block;color:var(--muted)}
+.graf{margin-top:10px}
+.graf .lg2{display:flex;gap:14px;justify-content:center;color:var(--muted);font-size:11.5px;margin-top:4px}
+.graf .lg2 i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px}
+details.crudo{margin-top:12px;color:var(--muted);font-size:11.5px}details.crudo pre{white-space:pre-wrap;word-break:break-all;margin:6px 0 0;max-height:140px;overflow:auto}
 /* pantallas pequeñas: los paneles se abren como cajones */
 @media (max-width:900px){
   .mov{display:inline-block}
@@ -155,6 +180,8 @@ input[type=text]:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(79,7
       <label class="tg"><input type="checkbox" class="sma" value="200" checked><span><i style="--c:#7a3fa0"></i>Media 200</span></label>
       <label class="tg"><input type="checkbox" id="showMacd" checked><span><i style="--c:#2f5bd2"></i>MACD</span></label>
       <label class="tg"><input type="checkbox" id="showVol" checked><span><i style="--c:#1f7a5a"></i>Volumen</span></label>
+      <label class="tg"><input type="checkbox" id="showEv" checked><span><i style="--c:#7c3aed"></i>Marcas de resultados</span></label>
+      <p class="hint leg"><i style="background:#1f7a5a"></i>Mejor de lo estimado<br><i style="background:#b5412f"></i>Peor de lo estimado<br><i style="background:#94a3b8"></i>Sin estimación<br><i style="background:#7c3aed"></i>Último día de cotización</p>
     </div>
   </aside>
 </div>
@@ -361,6 +388,7 @@ function puntoDe(param){   // clic/ratón -> {d: día, p: precio}, solo en el pa
   return (l == null || pr == null) ? null : {d: logicoADia(l), p: pr}; }
 chart.subscribeClick(param => {
   if(ignorarClic) return;
+  if(!tool && param.point && (param.paneIndex === undefined || param.paneIndex === 0)){ const m = marcaEn(param.point.x, param.point.y); if(m){ sel = -1; botones(); redibujar(); abrirMarca(m); return; } }
   if(tool){ const pt = puntoDe(param); if(!pt) return; pts.push(pt);
     if(pts.length >= NPUNTOS[tool]){ recordar(); items.push({tipo:tool, p:pts}); sel = items.length-1; pts = []; hover = null; tool = null; guardarDibujos(); }
     botones(); redibujar(); }
@@ -389,6 +417,7 @@ $("main").addEventListener("pointerdown", e => {
   if(tool || e.button !== 0) return;
   const {x, y} = posRaton(e), W = chart.timeScale().width();
   if(x < 0 || x > W || y < 0 || y > chart.panes()[0].getHeight()) return;
+  if(marcaEn(x, y)) return;
   if(sel >= 0){ const f = formas(items[sel], W);
     const k = f ? f.puntos.findIndex(q => Math.hypot(q.x-x, q.y-y) < 9) : -1;
     if(k >= 0 && empezar("punto", sel, k, x, y)){ e.stopPropagation(); e.preventDefault(); return; } }
@@ -446,9 +475,180 @@ function leyenda(t){
 chart.subscribeCrosshairMove(param => leyenda(param.time));
 new ResizeObserver(() => leyenda(ultimoT)).observe($("main"));
 
+// ---------- Marcas: resultados publicados y último día de cotización ----------
+const VERDE = "#1f7a5a", ROJO = "#b5412f", GRIS = "#94a3b8", MORADO = "#7c3aed";
+let eventosAct = null, marcasData = []; const cacheEv = {}, cacheFund = {};
+function colorResultado(ev){
+  const par = (a, e) => a != null && e != null ? (a > e ? VERDE : a < e ? ROJO : GRIS) : null;
+  return par(ev.epsActual, ev.epsEstimate) || par(ev.revActual, ev.revEstimate) || GRIS; }
+function indiceDe(dia){   // vela en la que cae el día de resultados (o la siguiente sesión)
+  const b = barras, n = b.length; if(!n) return -1;
+  const cfg = INTERVALOS[$("intervalo").value];
+  if(cfg.i === "1wk" || cfg.i === "1mo"){
+    let k = -1; for(let i = 0; i < n; i++){ if(b[i].time <= dia) k = i; else break; }
+    if(k < 0) return -1;
+    const lim = k === n-1 ? b[k].time + (cfg.i === "1wk" ? 7 : 31) * 86400 : b[k+1].time;
+    return dia < lim ? k : -1; }
+  for(let i = 0; i < n; i++){ if(b[i].time >= dia) return (b[i].time - dia <= 4*86400) ? i : -1; }
+  return -1; }
+function construirMarcas(){
+  marcasData = []; if(eventosAct && barras.length){
+    const porVela = new Map();
+    for(const ev of eventosAct.earnings || []){ const i = indiceDe(Math.floor((ev.t + (eventosAct.off || 0)) / 86400) * 86400); if(i >= 0) porVela.set(i, {tipo:"resultados", i, ev, col:colorResultado(ev)}); }
+    marcasData = [...porVela.values()]; }
+  redibujarMarcas(); }
+async function pedirEventos(s){
+  if(cacheEv[s]){ eventosAct = cacheEv[s]; construirMarcas(); return; }
+  eventosAct = null; construirMarcas();
+  try{ const r = await (await fetch(`${API}/events?symbol=${encodeURIComponent(s)}`)).json(); if(r.error) throw new Error(r.error);
+    cacheEv[s] = r; if(s === sym){ eventosAct = r; construirMarcas(); }
+  }catch(e){ if(s === sym) estado("No se pudieron cargar los resultados de la empresa: " + e.message); } }
+function marcasPx(W, H){
+  if(!$("showEv").checked || !barras.length) return [];
+  const ts = chart.timeScale(), out = [];
+  for(const m of marcasData){ const x = ts.logicalToCoordinate(m.i); if(x != null && x >= 0 && x <= W) out.push({...m, x, y:H-10}); }
+  const xl = ts.logicalToCoordinate(barras.length-1);
+  if(xl != null && xl >= 0 && xl <= W) out.push({tipo:"ultimo", x:xl, y:out.some(o => Math.abs(o.x-xl) < 12) ? H-26 : H-10, col:MORADO});
+  return out; }
+function marcaEn(x, y){ const W = chart.timeScale().width(), H = chart.panes()[0].getHeight();
+  return marcasPx(W, H).reverse().find(m => Math.hypot(m.x-x, m.y-y) <= 9) || null; }
+class Marcas {
+  constructor(){ this._v = {zOrder:() => "top", renderer:() => ({draw: target => target.useMediaCoordinateSpace(({context:ctx, mediaSize}) => {
+    for(const m of marcasPx(mediaSize.width, mediaSize.height)){ ctx.beginPath(); ctx.arc(m.x, m.y, 6, 0, Math.PI*2); ctx.fillStyle = m.col; ctx.fill(); ctx.lineWidth = 1.5; ctx.strokeStyle = "#fff"; ctx.stroke(); } })})}; }
+  attached(p){ this.requestUpdate = p.requestUpdate; }
+  detached(){}
+  updateAllViews(){}
+  paneViews(){ return [this._v]; }
+}
+const primMarcas = new Marcas(); candles.attachPrimitive(primMarcas);
+const redibujarMarcas = () => primMarcas.requestUpdate && primMarcas.requestUpdate();
+$("showEv").addEventListener("change", redibujarMarcas);
+const abrirMarca = m => m.tipo === "ultimo" ? abrirUltimo() : abrirResultados(m.ev);
+
+// ---------- Ventanas flotantes ----------
+let zVent = 100;
+function ventana(titulo, ancho){
+  const v = el("div", "vent"), h = el("div", "vh"), c = el("div", "vc"), x = el("button", "ib", "✕");
+  x.setAttribute("aria-label", "Cerrar"); x.onclick = () => v.remove();
+  h.append(el("b", "", titulo), x); v.append(h, c); v.style.width = ancho + "px"; v.style.zIndex = ++zVent;
+  const n = document.querySelectorAll(".vent").length;
+  v.style.left = Math.max(6, Math.min(innerWidth - ancho - 10, 270 + n*28)) + "px"; v.style.top = (64 + n*28) + "px";
+  v.addEventListener("pointerdown", () => { v.style.zIndex = ++zVent; });
+  h.addEventListener("pointerdown", e => { if(e.target.closest("button")) return;
+    const r = v.getBoundingClientRect(), dx = e.clientX - r.left, dy = e.clientY - r.top;
+    const mv = ev => { v.style.left = Math.max(0, ev.clientX - dx) + "px"; v.style.top = Math.max(0, ev.clientY - dy) + "px"; };
+    const up = () => { removeEventListener("pointermove", mv); removeEventListener("pointerup", up); };
+    addEventListener("pointermove", mv); addEventListener("pointerup", up); e.preventDefault(); });
+  document.body.append(v); return c; }
+document.addEventListener("keydown", e => { if(e.key !== "Escape") return;
+  const vs = [...document.querySelectorAll(".vent")]; if(vs.length) vs.sort((a, b) => a.style.zIndex - b.style.zIndex).pop().remove(); });
+
+const fechaDia = ts => new Date(ts*1000).toLocaleDateString("es-ES", {timeZone:"UTC", day:"2-digit", month:"2-digit", year:"numeric"});
+const num2 = v => v == null ? "No disponible" : v.toLocaleString("es-ES", {minimumFractionDigits:2, maximumFractionDigits:2});
+const abrevD = (v, cur) => { if(v == null) return "No disponible"; const a = Math.abs(v);
+  const [n, suf] = a >= 1e12 ? [v/1e12, " B"] : a >= 1e9 ? [v/1e9, " mil M"] : a >= 1e6 ? [v/1e6, " M"] : a >= 1e3 ? [v/1e3, " K"] : [v, ""];
+  return n.toLocaleString("es-ES", {minimumFractionDigits: suf ? 1 : 2, maximumFractionDigits:2}) + suf + (cur ? " " + cur : ""); };
+const kv = (c, k, v, cls) => c.append(el("span", "k", k), el("span", "v " + (cls || ""), v));
+function periodoAprox(ts){   // último cierre de trimestre natural, al menos 15 días antes de la publicación
+  const d = ts - 15*86400, y = new Date(d*1000).getUTCFullYear();
+  const cierres = [[y-1,11,31],[y,2,31],[y,5,30],[y,8,30],[y,11,31]].map(([a,m,dd]) => Date.UTC(a,m,dd)/1000).filter(t => t <= d);
+  const t = cierres[cierres.length-1], f = new Date(t*1000);
+  return `T${Math.floor(f.getUTCMonth()/3)+1} ${f.getUTCFullYear()} (aprox., cierre ${fechaDia(t)})`; }
+function bloque(c, titulo, est, act, fmt){
+  c.append(el("h4", "", titulo)); const g = el("div", "kv");
+  kv(g, "Estimado antes de resultados", fmt(est)); kv(g, "Informado en los resultados", fmt(act));
+  if(est != null && act != null){ const dif = act - est, pct = est !== 0 ? dif / Math.abs(est) * 100 : null;
+    kv(g, "Diferencia", `${dif >= 0 ? "+" : ""}${fmt(dif)}${pct == null ? "" : `  (${pct >= 0 ? "+" : ""}${pct.toFixed(1).replace(".", ",")}%)`}`, dif > 0 ? "bueno" : dif < 0 ? "malo" : ""); }
+  c.append(g); }
+function botonDatos(c){ const b = el("button", "enl", "Datos de la empresa →"); b.onclick = abrirDatos; c.append(b); }
+function pie(c, crudo){ c.append(el("p", "hint", "Fuente: Yahoo Finance. «No disponible» significa que Yahoo no ofrece ese dato para este valor."));
+  if(crudo){ const d = el("details", "crudo"); d.append(el("summary", "", "Datos recibidos (diagnóstico)"), el("pre", "", JSON.stringify(crudo, null, 1))); c.append(d); } }
+const enlace = (t, h) => { const x = el("a", "", t); x.href = h; x.target = "_blank"; x.rel = "noopener noreferrer"; return x; };
+
+function abrirResultados(ev){
+  const c = ventana(`Resultados · ${nombreAct || sym}`, 420), cur = (eventosAct && eventosAct.currency) || "", off = (eventosAct && eventosAct.off) || 0;
+  const g = el("div", "kv"); kv(g, "Fecha de publicación", fechaDia(ev.t + off)); kv(g, "Periodo de los resultados", ev.periodo ? String(ev.periodo) : periodoAprox(ev.t + off)); c.append(g);
+  bloque(c, "Beneficios (por acción)", ev.epsEstimate, ev.epsActual, v => v == null ? "No disponible" : num2(v) + (cur ? " " + cur : ""));
+  bloque(c, "Ingresos", ev.revEstimate, ev.revActual, v => abrevD(v, cur));
+  const enl = el("div", "enlaces"), com = el("div", "", "Buscando un comentario de los resultados…"); enl.append(com); botonDatos(enl); c.append(enl); pie(c, ev.raw);
+  const iso = new Date((ev.t + off) * 1000).toISOString().slice(0, 10), lang = /\.MC$/.test(sym) ? "es" : "en";
+  fetch(`${API}/commentary?symbol=${encodeURIComponent(sym)}&name=${encodeURIComponent(nombreAct || sym)}&date=${iso}&lang=${lang}`).then(r => r.json()).then(j => {
+    com.textContent = ""; const it = (j.items || [])[0];
+    if(it) com.append(el("span", "hint", "Comentario de los resultados: "), enlace(it.title + (it.source ? " · " + it.source : "") + " ↗", it.link));
+    else com.append(el("span", "hint", "No he encontrado un comentario concreto. "));
+    if(j.buscar){ com.append(el("br")); com.append(enlace("Buscar más en Google ↗", j.buscar)); }
+  }).catch(() => { com.textContent = "No se pudo buscar el comentario."; }); }
+
+function abrirUltimo(){
+  const b = barras[barras.length-1], ant = barras[barras.length-2], intr = intradiaActual;
+  const c = ventana(`Último día de cotización · ${fechaDia(b.time)}`, 420), cur = (eventosAct && eventosAct.currency) || "";
+  const g = el("div", "kv"); kv(g, "Valor", nombreAct || sym); kv(g, intr ? "Último precio" : "Cierre", num2(b.close) + (cur ? " " + cur : ""));
+  if(ant){ const pct = (b.close - ant.close) / ant.close * 100; kv(g, intr ? "Variación vs vela anterior" : "Variación del día", `${pct >= 0 ? "+" : ""}${pct.toFixed(2).replace(".", ",")}%`, pct >= 0 ? "bueno" : "malo"); }
+  kv(g, "Volumen", abrev(b.volume)); c.append(g);
+  const enl = el("div", "enlaces"); botonDatos(enl); c.append(enl);
+  c.append(el("h4", "", "Últimas 10 noticias")); const cont = el("div", "", "Cargando noticias…"); c.append(cont);
+  fetch(`${API}/news?symbol=${encodeURIComponent(sym)}`).then(r => r.json()).then(j => {
+    cont.textContent = ""; const items = j.items || [];
+    if(!items.length){ cont.textContent = j.error ? "No se pudieron cargar las noticias: " + j.error : "Yahoo no devuelve noticias para este valor."; return; }
+    const ol = el("ol", "noti"); items.forEach(n => { const li = el("li"); li.append(enlace(n.title, n.link));
+      li.append(el("small", "", [n.publisher, n.t ? fechaDia(n.t) : ""].filter(Boolean).join(" · "))); ol.append(li); });
+    cont.append(ol);
+  }).catch(() => { cont.textContent = "No se pudieron cargar las noticias."; });
+  pie(c); }
+
+function dividendos(){ const ev = eventosAct; if(!ev || !ev.dividends) return null;
+  const hace1 = Date.now()/1000 - 365*86400, porAnio = {};
+  ev.dividends.forEach(d => { const y = new Date(d.t*1000).getUTCFullYear(); porAnio[y] = (porAnio[y] || 0) + d.v; });
+  const ttm = ev.dividends.filter(d => d.t >= hace1).reduce((a, d) => a + d.v, 0);
+  return {ttm, porAnio, rend: ev.price ? ttm / ev.price * 100 : null}; }
+function grafico(etq, series, cur){
+  const W = 600, H = 230, pl = 62, pr = 8, pt = 12, pb = 26, vals = series.flatMap(s => s.v).filter(v => v != null);
+  if(!vals.length) return el("p", "hint", "Sin datos para el gráfico.");
+  const mx = Math.max(0, ...vals), mn = Math.min(0, ...vals), rng = (mx - mn) || 1, y = v => pt + (mx - v) / rng * (H - pt - pb);
+  const gw = (W - pl - pr) / etq.length, bw = Math.min(24, (gw - 8) / series.length);
+  let g = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Ingresos, beneficios y flujo de caja libre">`;
+  for(let i = 0; i <= 4; i++){ const v = mn + rng*i/4, yy = y(v); g += `<line x1="${pl}" x2="${W-pr}" y1="${yy}" y2="${yy}" stroke="#e4e8f0"/><text x="${pl-6}" y="${yy+3}" text-anchor="end" font-size="10" fill="#64748b">${esc(abrevD(v))}</text>`; }
+  g += `<line x1="${pl}" x2="${W-pr}" y1="${y(0)}" y2="${y(0)}" stroke="#94a3b8"/>`;
+  etq.forEach((p, i) => { const x0 = pl + i*gw + (gw - bw*series.length)/2;
+    series.forEach((s, j) => { const v = s.v[i]; if(v == null) return; const yy = y(v), y0 = y(0);
+      g += `<rect x="${x0 + j*bw}" y="${Math.min(yy, y0)}" width="${bw-2}" height="${Math.max(1, Math.abs(yy-y0))}" fill="${s.col}" rx="2"><title>${esc(s.n)} · ${esc(p)}: ${esc(abrevD(v, cur))}</title></rect>`; });
+    g += `<text x="${pl + i*gw + gw/2}" y="${H-8}" text-anchor="middle" font-size="10.5" fill="#64748b">${esc(p)}</text>`; });
+  const w = el("div", "graf"); w.innerHTML = g + "</svg>" + '<div class="lg2">' + series.map(s => `<span><i style="background:${s.col}"></i>${esc(s.n)}</span>`).join("") + "</div>"; return w; }
+function periodoDatos(cont, f, tipo){
+  cont.innerHTML = ""; const d = f[tipo] || {}, N = tipo === "annual" ? 5 : 20, cur = f.currency || "";
+  const set = new Set(); ["revenue", "netIncome", "fcf"].forEach(k => (d[k] || []).forEach(x => set.add(x.d)));
+  const ps = [...set].sort().slice(-N);
+  if(!ps.length){ cont.append(el("p", "hint", "Yahoo no ofrece estos datos para este valor.")); return; }
+  const etq = ps.map(p => tipo === "annual" ? p.slice(0, 4) : `T${Math.ceil(Number(p.slice(5, 7))/3)} ${p.slice(2, 4)}`);
+  const val = (arr, p) => { const x = (arr || []).find(x => x.d === p); return x ? x.v : null; };
+  const filas = [["Ingresos", "revenue", "#2f5bd2"], ["Beneficios", "netIncome", "#1f7a5a"], ["Flujo de caja libre", "fcf", "#c9892b"]];
+  const t = el("table", "tb"), cab = el("tr"); cab.append(el("th", "", cur ? `(${cur})` : ""), ...etq.map(e => el("th", "", e))); t.append(cab);
+  filas.forEach(([n, k]) => { const tr = el("tr"); tr.append(el("td", "", n), ...ps.map(p => el("td", "", abrevD(val(d[k], p))))); t.append(tr); });
+  const tw = el("div", "tabla"); tw.append(t); cont.append(tw);
+  cont.append(el("p", "hint", `${ps.length} ${tipo === "annual" ? "años" : "trimestres"} disponibles en Yahoo (se piden ${N}).`));
+  cont.append(grafico(etq, filas.map(([n, k, col]) => ({n, col, v: ps.map(p => val(d[k], p))})), cur)); }
+async function abrirDatos(){
+  const c = ventana(`Datos de la empresa · ${nombreAct || sym}`, 660); c.append(el("p", "hint", "Cargando datos de la empresa…"));
+  let f = cacheFund[sym];
+  try{ if(!f){ f = await (await fetch(`${API}/fundamentals?symbol=${encodeURIComponent(sym)}`)).json(); if(!f.error) cacheFund[sym] = f; } }catch(e){ f = {error: String(e.message || e)}; }
+  c.innerHTML = ""; const cur = (eventosAct && eventosAct.currency) || f.currency || "";
+  c.append(el("h4", "", "Dividendo anual")); const dv = dividendos(), g = el("div", "kv");
+  if(!dv) kv(g, "Dividendos", "No disponible");
+  else if(!Object.keys(dv.porAnio).length) kv(g, "Dividendos", "No paga dividendo (según Yahoo)");
+  else { kv(g, "Últimos 12 meses (por acción)", num2(dv.ttm) + (cur ? " " + cur : ""));
+    if(dv.rend != null) kv(g, "Rentabilidad por dividendo", dv.rend.toFixed(2).replace(".", ",") + " %");
+    const anyo = new Date().getUTCFullYear(); Object.keys(dv.porAnio).map(Number).sort().slice(-6).forEach(a => kv(g, a === anyo ? `${a} (en curso)` : String(a), num2(dv.porAnio[a]) + (cur ? " " + cur : ""))); }
+  c.append(g);
+  c.append(el("h4", "", "Ingresos, beneficios y flujo de caja libre"));
+  if(f.error && !(f.annual && f.annual.revenue && f.annual.revenue.length)){ c.append(el("p", "hint", "No se pudieron cargar los datos financieros: " + f.error)); pie(c, f); return; }
+  const pest = el("div", "pest"), cont = el("div"), bA = el("button", "", "Anual"), bT = el("button", "", "Trimestral");
+  const ir = tipo => { bA.setAttribute("aria-pressed", String(tipo === "annual")); bT.setAttribute("aria-pressed", String(tipo === "quarterly")); periodoDatos(cont, f, tipo); };
+  bA.onclick = () => ir("annual"); bT.onclick = () => ir("quarterly"); pest.append(bA, bT); c.append(pest, cont); ir("annual"); pie(c); }
+
 // ---------- Carga de datos ----------
+let nombreAct = null;
 const esc = t => String(t).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-function info(meta, b){ $("msg").innerHTML = `<span class="nom">${esc(meta.longName||meta.shortName||sym)}</span><span class="tick">${esc(sym)}</span><span class="meta">${esc(meta.exchangeName||"")} · ${esc(meta.currency||"")}</span><span class="precio">${b.close.toFixed(b.close < 1 ? 4 : 2)}</span>`; }
+function info(meta, b){ nombreAct = meta.longName || meta.shortName || sym; $("msg").innerHTML = `<span class="nom">${esc(meta.longName||meta.shortName||sym)}</span><span class="tick">${esc(sym)}</span><span class="meta">${esc(meta.exchangeName||"")} · ${esc(meta.currency||"")}</span><span class="precio">${b.close.toFixed(b.close < 1 ? 4 : 2)}</span>`; }
 let sym = null, simboloDib = null;
 async function load(s){
   sym = s.trim().toUpperCase(); if(!sym) return;
@@ -473,7 +673,7 @@ async function load(s){
     for (const n of [50,100,200]) smaS[n].setData(sma(bars,n));
     datosMacd = macd(bars); ponerMacd();
     mapM = new Map(datosMacd.M.map(x => [x.time, x.value])); mapS = new Map(datosMacd.S.map(x => [x.time, x.value])); mapH = new Map(datosMacd.H.map(x => [x.time, x]));
-    dias = bars.map(b => b.time / 86400); calcPaso(); leyenda();
+    dias = bars.map(b => b.time / 86400); calcPaso(); leyenda(); pedirEventos(sym);
     chart.timeScale().setVisibleLogicalRange({from:Math.max(0,bars.length-300), to:bars.length+8});
     const meta = res.meta;
     info(meta, bars[bars.length-1]);
