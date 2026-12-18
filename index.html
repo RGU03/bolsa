@@ -27,6 +27,8 @@ input[type=text]{font:inherit;font-size:12.5px;color:var(--ink);background:#fff;
 input[type=text]:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(79,70,229,.15)}
 :focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 .hint{color:var(--muted);font-size:11.5px;margin:0}
+.ancho{width:100%;padding:6px 9px}
+.fs button.sy .pct{font-variant-numeric:tabular-nums;font-size:11.5px;font-weight:600;color:var(--muted)}
 /* barra superior */
 .top{display:flex;align-items:center;gap:10px;padding:0 10px;background:#fff;border-bottom:1px solid var(--line);min-width:0}
 .marca{display:flex;align-items:center;gap:7px;font-weight:700;letter-spacing:-.01em;font-size:14px}
@@ -140,7 +142,6 @@ details.crudo{margin-top:12px;color:var(--muted);font-size:11.5px}details.crudo 
   <div class="seg" id="intervalos" role="group" aria-label="Duración de cada vela"><button data-i="1m" title="Vela de 1 minuto" aria-pressed="false">1m</button><button data-i="5m" title="Vela de 5 minutos" aria-pressed="false">5m</button><button data-i="30m" title="Vela de 30 minutos" aria-pressed="false">30m</button><button data-i="1h" title="Vela de 1 hora" aria-pressed="false">1h</button><button data-i="4h" title="Vela de 4 horas" aria-pressed="false">4h</button><button data-i="1d" title="Vela de 1 día" aria-pressed="true">D</button><button data-i="1wk" title="Vela de 1 semana" aria-pressed="false">Sem</button><button data-i="1mo" title="Vela de 1 mes" aria-pressed="false">Mes</button></div>
   <select id="intervalo" hidden aria-hidden="true"><option value="1m">Vela de 1 minuto</option><option value="5m">Vela de 5 minutos</option><option value="30m">Vela de 30 minutos</option><option value="1h">Vela de 1 hora</option><option value="4h">Vela de 4 horas</option><option value="1d" selected>Vela de 1 día</option><option value="1wk">Vela de 1 semana</option><option value="1mo">Vela de 1 mes</option></select>
   <p id="msg" class="info">Escribe un valor y pulsa Intro.</p>
-  <button id="scan" class="primario">Buscar ahora</button>
   <button id="btnHerr" class="ib mov" aria-label="Mostrar herramientas">⚙</button>
 </header>
 <div class="cuerpo">
@@ -153,6 +154,7 @@ details.crudo{margin-top:12px;color:var(--muted);font-size:11.5px}details.crudo 
       <div id="formNueva" class="nuevaf" hidden><input type="text" id="nueva" placeholder="Nombre de la lista" aria-label="Nombre de la lista nueva"><button id="crear" class="primario">Crear</button><button id="cancelarNueva">Cancelar</button></div>
       <div id="pills"></div>
     </div>
+    <div class="sec"><button id="scan" class="primario ancho" title="Lanza ahora las búsquedas de Compra y Venta">Buscar ahora</button></div>
     <div class="sec" id="resultados" hidden><div class="cab"><h3>RESULTADOS DE LAS BÚSQUEDAS</h3></div><div id="cont"></div></div>
     <p class="hint" id="estado"></p>
   </aside>
@@ -175,6 +177,7 @@ details.crudo{margin-top:12px;color:var(--muted);font-size:11.5px}details.crudo 
     </div>
     <div class="sec">
       <h3>INDICADORES</h3>
+      <label class="tg"><input type="checkbox" class="sma" value="20"><span><i style="--c:#0e9aa7"></i>Media 20</span></label>
       <label class="tg"><input type="checkbox" class="sma" value="50" checked><span><i style="--c:#2f5bd2"></i>Media 50</span></label>
       <label class="tg"><input type="checkbox" class="sma" value="100"><span><i style="--c:#c9892b"></i>Media 100</span></label>
       <label class="tg"><input type="checkbox" class="sma" value="200" checked><span><i style="--c:#7a3fa0"></i>Media 200</span></label>
@@ -189,13 +192,13 @@ details.crudo{margin-top:12px;color:var(--muted);font-size:11.5px}details.crudo 
 <script>
 const API = "https://bolsa.rafita3883.workers.dev"; // URL de tu Worker de Cloudflare
 const L = LightweightCharts;
-const COLORS = {50:"#2f5bd2",100:"#c9892b",200:"#7a3fa0"};
+const COLORS = {20:"#0e9aa7",50:"#2f5bd2",100:"#c9892b",200:"#7a3fa0"};
 const $ = id => document.getElementById(id);
 const dark = false;   // el gráfico es siempre blanco, aunque el sistema esté en modo oscuro
 const TRAZO = dark ? "#ffa94d" : "#e8590c";
 // Duración de cada vela -> intervalo de Yahoo y periodo máximo que Yahoo permite para ese intervalo
 const INTERVALOS = {"1m":{i:"1m",r:"7d"},"5m":{i:"5m",r:"60d"},"30m":{i:"30m",r:"60d"},"1h":{i:"60m",r:"730d"},
-  "4h":{i:"60m",r:"730d",agr:4},"1d":{i:"1d",r:"5y"},"1wk":{i:"1wk",r:"10y"},"1mo":{i:"1mo",r:"max"}};
+  "4h":{i:"60m",r:"730d",agr:4},"1d":{i:"1d",r:"max"},"1wk":{i:"1wk",r:"max"},"1mo":{i:"1mo",r:"max"}};
 function agrupar(bars, n){   // junta n velas de 1 hora de cada sesión (para las de 4 horas)
   const out = []; let dia = null, cont = 0, cur = null;
   for(const b of bars){ const d = Math.floor(b.time/86400);
@@ -210,11 +213,11 @@ const chart = L.createChart($("main"), {autoSize:true, crosshair:{mode:L.Crossha
   rightPriceScale:{borderColor:dark?"#33424f":"#cfd8e0"},timeScale:{borderColor:dark?"#33424f":"#cfd8e0"}});
 const candles = chart.addSeries(L.CandlestickSeries, {upColor:"#1f7a5a",downColor:"#b5412f",borderVisible:false,wickUpColor:"#1f7a5a",wickDownColor:"#b5412f"});
 // Volumen: barras en la parte baja del panel de precios (escala propia)
-candles.priceScale().applyOptions({scaleMargins:{top:0.08, bottom:0.25}});
+candles.priceScale().applyOptions({scaleMargins:{top:0.1, bottom:0.1}});   // las velas ocupan el 80% de la altura, centradas
 const volS = chart.addSeries(L.HistogramSeries, {priceFormat:{type:"volume"}, priceScaleId:"vol", lastValueVisible:false, priceLineVisible:false});
-chart.priceScale("vol", 0).applyOptions({scaleMargins:{top:0.8, bottom:0}});
+chart.priceScale("vol", 0).applyOptions({scaleMargins:{top:0.85, bottom:0}});
 const smaS = {};
-for (const n of [50,100,200]) smaS[n] = chart.addSeries(L.LineSeries, {color:COLORS[n],lineWidth:2,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false});
+for (const n of [20,50,100,200]) smaS[n] = chart.addSeries(L.LineSeries, {color:COLORS[n],lineWidth:2,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false,autoscaleInfoProvider:() => null});
 
 let macdS = null, datosMacd = null;
 function ponerMacd(){ if(!macdS || !datosMacd) return;
@@ -670,11 +673,12 @@ async function load(s){
     candles.setData(bars);
     volS.setData(bars.map(b => ({time:b.time, value:b.volume, color:b.close >= b.open ? "#1f7a5a66" : "#b5412f66"})));
     barras = bars; idxTiempo = new Map(bars.map((b,i) => [b.time, i])); intradiaActual = intradia;
-    for (const n of [50,100,200]) smaS[n].setData(sma(bars,n));
+    for (const n of [20,50,100,200]) smaS[n].setData(sma(bars,n));
     datosMacd = macd(bars); ponerMacd();
     mapM = new Map(datosMacd.M.map(x => [x.time, x.value])); mapS = new Map(datosMacd.S.map(x => [x.time, x.value])); mapH = new Map(datosMacd.H.map(x => [x.time, x]));
     dias = bars.map(b => b.time / 86400); calcPaso(); leyenda(); pedirEventos(sym);
-    chart.timeScale().setVisibleLogicalRange({from:Math.max(0,bars.length-300), to:bars.length+8});
+    const nb = bars.length, hueco = nb > 400 ? 50 : Math.round(nb * 0.12), visibles = nb > 400 ? 360 : nb;
+    chart.timeScale().setVisibleLogicalRange({from: nb - visibles - 0.5, to: nb - 1 + hueco});   // más de 400 velas: 360 visibles y un hueco de 50 a la derecha
     const meta = res.meta;
     info(meta, bars[bars.length-1]);
     dibujar();
@@ -710,9 +714,17 @@ const MERCADOS = [
   {n:"Índices", v:[["^GSPC","S&P 500"],["^NDX","Nasdaq 100"],["^IBEX","IBEX 35"],["^GDAXI","DAX 40"],["^MDAXI","MDAX"],["^STOXX50E","Euro Stoxx 50"],["^FCHI","CAC 40"],["^FTSE","FTSE 100"],["^AEX","AEX"],["^SSMI","SMI"],["^DJI","Dow Jones"],["^IXIC","Nasdaq Composite"],["^RUT","Russell 2000"],["^N225","Nikkei 225"],["^HSI","Hang Seng"],["DX-Y.NYB","Índice dólar (DXY)"],["EURUSD=X","EUR / USD"]]},
   {n:"Cripto", v:[["BTC-USD","Bitcoin / USD"]]}];
 let listas = {}; const abiertas = new Set(["m:Índices"]);
+const cotiz = {};   // % de cambio de la última vela diaria de los valores de Mis listas
+async function pedirCotizaciones(forzar){
+  const sims = [...new Set(Object.entries(listas).filter(([n]) => !GENERADA.test(n)).flatMap(([, v]) => v))].filter(x => forzar || !cotiz[x]);
+  for(let i = 0; i < sims.length; i += 20){ const trozo = sims.slice(i, i + 20);
+    try{ const r = await (await fetch(`${API}/quotes?symbols=${encodeURIComponent(trozo.join(","))}`)).json();
+      trozo.forEach(x => { cotiz[x] = r[x] || {pct:null}; }); dibujar();
+    }catch(e){} } }
+setInterval(() => pedirCotizaciones(true), 5*60*1000);
 const estado = t => $("estado").textContent = t;
 async function guardar(){ try{ await api("/lists",{method:"PUT",body:JSON.stringify(listas)}); estado(""); }catch(e){ estado("No se pudo guardar: "+e.message); } }
-async function cargarListas(){ try{ listas = await api("/lists"); dibujar(); estado(""); }catch(e){ estado("No se pudieron cargar las listas: "+e.message); } }
+async function cargarListas(){ try{ listas = await api("/lists"); dibujar(); estado(""); pedirCotizaciones(); }catch(e){ estado("No se pudieron cargar las listas: "+e.message); } }
 const el = (tag, cls, txt) => { const e = document.createElement(tag); if(cls) e.className = cls; if(txt !== undefined) e.textContent = txt; return e; };
 const icono = (titulo, svg, fn, desactivado) => { const b = el("button", "ib"); b.title = titulo; b.setAttribute("aria-label", titulo); b.innerHTML = svg; b.disabled = !!desactivado;
   b.addEventListener("click", e => { e.stopPropagation(); fn(); }); return b; };
@@ -724,9 +736,11 @@ function grupo(id, titulo, cuenta, acciones, filas){
   h.append(el("span", "caret", "›"), el("span", "nm", titulo), el("span", "cnt", String(cuenta)), ...acciones);
   h.addEventListener("click", () => { abiertas.has(id) ? abiertas.delete(id) : abiertas.add(id); dibujar(); });
   g.append(h); if(abiertas.has(id)) g.append(...filas); return g; }
-function fila(simbolo, nombre, quitar){
+function fila(simbolo, nombre, quitar, conPct){
   const f = el("div", "fs" + (simbolo === sym ? " act" : "")), b = el("button", "sy");
   b.append(el("span", "", nombre || simbolo)); if(nombre) b.append(el("small", "", simbolo));
+  if(conPct){ const q = cotiz[simbolo], ok = q && q.pct != null;
+    b.append(el("span", "pct" + (ok ? (q.pct >= 0 ? " sube" : " baja") : ""), q ? (ok ? (q.pct >= 0 ? "+" : "") + q.pct.toFixed(2).replace(".", ",") + "%" : "—") : "…")); }
   b.addEventListener("click", () => { $("q").value = simbolo; load(simbolo); cerrarPanelesMovil(); });
   f.append(b);
   if(quitar){ const x = el("button", "rm", "×"); x.title = "Quitar de la lista"; x.setAttribute("aria-label", "Quitar " + simbolo); x.addEventListener("click", quitar); f.append(x); }
@@ -740,9 +754,9 @@ function dibujar(){
   const u = $("pills"); u.innerHTML = "";
   if(!mias.length) u.append(el("p", "hint", "Aún no tienes listas. Pulsa + para crear una."));
   mias.forEach(n => {
-    const add = icono(sym ? `Añadir ${sym} a la lista` : "Abre un gráfico para añadirlo", SVG_MAS, () => { listas[n].push(sym); abiertas.add("l:" + n); guardar(); dibujar(); }, !sym || listas[n].includes(sym));
+    const add = icono(sym ? `Añadir ${sym} a la lista` : "Abre un gráfico para añadirlo", SVG_MAS, () => { listas[n].push(sym); abiertas.add("l:" + n); guardar(); dibujar(); pedirCotizaciones(); }, !sym || listas[n].includes(sym));
     const del = icono("Eliminar la lista", SVG_BASURA, () => borrarLista(n));
-    const filas = listas[n].length ? listas[n].map(v => fila(v, "", () => { listas[n] = listas[n].filter(z => z !== v); guardar(); dibujar(); })) : [el("p", "hint vacia", "Lista vacía. Abre un gráfico y pulsa +.")];
+    const filas = listas[n].length ? listas[n].map(v => fila(v, "", () => { listas[n] = listas[n].filter(z => z !== v); guardar(); dibujar(); }, true)) : [el("p", "hint vacia", "Lista vacía. Abre un gráfico y pulsa +.")];
     u.append(grupo("l:" + n, n, listas[n].length, [add, del], filas)); });
   const c = $("cont"); c.innerHTML = ""; $("resultados").hidden = !gen.length;
   gen.forEach(n => c.append(grupo("g:" + n, n, listas[n].length, [icono("Eliminar la lista", SVG_BASURA, () => borrarLista(n))],
@@ -756,7 +770,7 @@ function crearLista(){ const n = $("nueva").value.trim();
   listas[n] = []; abiertas.add("l:" + n); $("nueva").value = ""; $("formNueva").hidden = true; guardar(); dibujar(); }
 $("crear").addEventListener("click", crearLista);
 $("nueva").addEventListener("keydown", e => { if(e.key === "Enter") crearLista(); });
-$("refrescar").addEventListener("click", cargarListas);
+$("refrescar").addEventListener("click", async () => { await cargarListas(); pedirCotizaciones(true); });
 $("scan").addEventListener("click", async () => { try{
   const r = await api("/scan", {method:"POST"});
   estado(r.ok ? "Búsqueda lanzada. Tarda unos minutos: recibirás los resultados por Telegram y aparecerán como listas nuevas." : "No se pudo lanzar la búsqueda (código " + r.status + ").");
