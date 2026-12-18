@@ -184,7 +184,7 @@ details.crudo{margin-top:12px;color:var(--muted);font-size:11.5px}details.crudo 
       <label class="tg"><input type="checkbox" id="showMacd" checked><span><i style="--c:#2f5bd2"></i>MACD</span></label>
       <label class="tg"><input type="checkbox" id="showVol" checked><span><i style="--c:#1f7a5a"></i>Volumen</span></label>
       <label class="tg"><input type="checkbox" id="showEv" checked><span><i style="--c:#7c3aed"></i>Marcas de resultados</span></label>
-      <p class="hint leg"><i style="background:#1f7a5a"></i>Mejor de lo estimado<br><i style="background:#b5412f"></i>Peor de lo estimado<br><i style="background:#94a3b8"></i>Sin estimación<br><i style="background:#7c3aed"></i>Último día de cotización</p>
+      <p class="hint leg"><i style="background:#1f7a5a"></i>Resultados mejores que lo estimado<br><i style="background:#b5412f"></i>Resultados peores<br><i style="background:#eab308"></i>Mixtos, o próximos resultados<br><i style="background:#7c3aed"></i>Último día de cotización</p>
     </div>
   </aside>
 </div>
@@ -478,38 +478,53 @@ function leyenda(t){
 chart.subscribeCrosshairMove(param => leyenda(param.time));
 new ResizeObserver(() => leyenda(ultimoT)).observe($("main"));
 
-// ---------- Marcas: resultados publicados y último día de cotización ----------
-const VERDE = "#1f7a5a", ROJO = "#b5412f", GRIS = "#94a3b8", MORADO = "#7c3aed";
-let eventosAct = null, marcasData = []; const cacheEv = {}, cacheFund = {};
-function colorResultado(ev){
-  const par = (a, e) => a != null && e != null ? (a > e ? VERDE : a < e ? ROJO : GRIS) : null;
-  return par(ev.epsActual, ev.epsEstimate) || par(ev.revActual, ev.revEstimate) || GRIS; }
-function indiceDe(dia){   // vela en la que cae el día de resultados (o la siguiente sesión)
+// ---------- Marcas: resultados trimestrales, próximos resultados y último día de cotización ----------
+const VERDE = "#1f7a5a", ROJO = "#b5412f", AMARILLO = "#eab308", MORADO = "#7c3aed";
+let eventosAct = null, resumenAct = null, marcasData = []; const cacheEv = {}, cacheRes = {}, cacheFund = {};
+function colorTrimestre(h){   // todo mejor que lo estimado = verde; todo peor = rojo; cualquier otro caso = amarillo
+  const cmp = (a, e) => a != null && e != null ? Math.sign(a - e) : null;
+  const v = [cmp(h.epsReal, h.epsEstimado), cmp(h.ingresoReal, h.ingresoEstimado)].filter(x => x !== null);
+  if(!v.length) return AMARILLO;
+  return v.every(x => x > 0) ? VERDE : v.every(x => x < 0) ? ROJO : AMARILLO; }
+function indiceFin(dia){   // vela del último día de cotización hasta esa fecha (fin de trimestre)
   const b = barras, n = b.length; if(!n) return -1;
   const cfg = INTERVALOS[$("intervalo").value];
+  if(dia < b[0].time - 5*86400) return -1;
   if(cfg.i === "1wk" || cfg.i === "1mo"){
     let k = -1; for(let i = 0; i < n; i++){ if(b[i].time <= dia) k = i; else break; }
     if(k < 0) return -1;
     const lim = k === n-1 ? b[k].time + (cfg.i === "1wk" ? 7 : 31) * 86400 : b[k+1].time;
     return dia < lim ? k : -1; }
-  for(let i = 0; i < n; i++){ if(b[i].time >= dia) return (b[i].time - dia <= 4*86400) ? i : -1; }
-  return -1; }
+  let k = -1; for(let i = 0; i < n; i++){ if(b[i].time <= dia + 86399) k = i; else break; }
+  if(k < 0 || (k === n-1 && dia > b[k].time + 5*86400)) return -1;
+  return k; }
 function construirMarcas(){
-  marcasData = []; if(eventosAct && barras.length){
+  marcasData = []; const r = resumenAct;
+  if(r && barras.length){
     const porVela = new Map();
-    for(const ev of eventosAct.earnings || []){ const i = indiceDe(Math.floor((ev.t + (eventosAct.off || 0)) / 86400) * 86400); if(i >= 0) porVela.set(i, {tipo:"resultados", i, ev, col:colorResultado(ev)}); }
-    marcasData = [...porVela.values()]; }
+    for(const h of r.historial || []){ if(h.epsReal == null || !h.finTrimestre) continue;
+      const i = indiceFin(Date.parse(h.finTrimestre + "T00:00:00Z") / 1000); if(i >= 0) porVela.set(i, {tipo:"trimestre", i, h, col:colorTrimestre(h)}); }
+    marcasData = [...porVela.values()];
+    const p = r.proximo;
+    if(p && p.fechas && p.fechas.length) marcasData.push({tipo:"proximo", dia:Math.floor((p.fechas[0] + ((eventosAct && eventosAct.off) || 0)) / 86400) * 86400, p, col:AMARILLO}); }
   redibujarMarcas(); }
+const pedirJson = async ruta => { try{ return await (await fetch(API + ruta)).json(); }catch(e){ return {error:String(e.message || e)}; } };
 async function pedirEventos(s){
-  if(cacheEv[s]){ eventosAct = cacheEv[s]; construirMarcas(); return; }
-  eventosAct = null; construirMarcas();
-  try{ const r = await (await fetch(`${API}/events?symbol=${encodeURIComponent(s)}`)).json(); if(r.error) throw new Error(r.error);
-    cacheEv[s] = r; if(s === sym){ eventosAct = r; construirMarcas(); }
-  }catch(e){ if(s === sym) estado("No se pudieron cargar los resultados de la empresa: " + e.message); } }
+  if(cacheEv[s] && cacheRes[s]){ eventosAct = cacheEv[s]; resumenAct = cacheRes[s]; construirMarcas(); return; }
+  eventosAct = null; resumenAct = null; construirMarcas();
+  const q = encodeURIComponent(s), [ev, rs] = await Promise.all([pedirJson(`/events?symbol=${q}`), pedirJson(`/summary?symbol=${q}`)]);
+  if(s !== sym) return;
+  if(!ev.error){ cacheEv[s] = ev; eventosAct = ev; }
+  if(!rs.error){ cacheRes[s] = rs; resumenAct = rs; }
+  if(rs.error || (!(rs.historial || []).length && !(rs.proximo && rs.proximo.fechas && rs.proximo.fechas.length)))
+    estado("No se han podido cargar los resultados trimestrales de " + s + ". Revisa el diagnóstico: " + API + "/diag?symbol=" + q);
+  construirMarcas(); }
 function marcasPx(W, H){
   if(!$("showEv").checked || !barras.length) return [];
-  const ts = chart.timeScale(), out = [];
-  for(const m of marcasData){ const x = ts.logicalToCoordinate(m.i); if(x != null && x >= 0 && x <= W) out.push({...m, x, y:H-10}); }
+  const ts = chart.timeScale(), out = [], cfg = INTERVALOS[$("intervalo").value];
+  for(const m of marcasData){
+    const l = m.tipo === "proximo" ? (cfg.i === "1d" ? barras.length - 1 + (m.dia/86400 - dias[dias.length-1]) * 5/7 : diaALogico(m.dia/86400)) : m.i;
+    const x = ts.logicalToCoordinate(l); if(x != null && x >= 0 && x <= W) out.push({...m, x, y:H-10}); }
   const xl = ts.logicalToCoordinate(barras.length-1);
   if(xl != null && xl >= 0 && xl <= W) out.push({tipo:"ultimo", x:xl, y:out.some(o => Math.abs(o.x-xl) < 12) ? H-26 : H-10, col:MORADO});
   return out; }
@@ -526,7 +541,7 @@ class Marcas {
 const primMarcas = new Marcas(); candles.attachPrimitive(primMarcas);
 const redibujarMarcas = () => primMarcas.requestUpdate && primMarcas.requestUpdate();
 $("showEv").addEventListener("change", redibujarMarcas);
-const abrirMarca = m => m.tipo === "ultimo" ? abrirUltimo() : abrirResultados(m.ev);
+const abrirMarca = m => m.tipo === "ultimo" ? abrirUltimo() : m.tipo === "proximo" ? abrirProximo(m.p) : abrirTrimestre(m.h);
 
 // ---------- Ventanas flotantes ----------
 let zVent = 100;
@@ -547,55 +562,77 @@ document.addEventListener("keydown", e => { if(e.key !== "Escape") return;
   const vs = [...document.querySelectorAll(".vent")]; if(vs.length) vs.sort((a, b) => a.style.zIndex - b.style.zIndex).pop().remove(); });
 
 const fechaDia = ts => new Date(ts*1000).toLocaleDateString("es-ES", {timeZone:"UTC", day:"2-digit", month:"2-digit", year:"numeric"});
+const fechaISO = iso => fechaDia(Date.parse(iso + "T00:00:00Z") / 1000);
+const trimestreTxt = iso => { const d = new Date(iso + "T00:00:00Z"); return `T${Math.floor(d.getUTCMonth()/3)+1} ${d.getUTCFullYear()} (cierre ${fechaISO(iso)})`; };
 const num2 = v => v == null ? "No disponible" : v.toLocaleString("es-ES", {minimumFractionDigits:2, maximumFractionDigits:2});
 const abrevD = (v, cur) => { if(v == null) return "No disponible"; const a = Math.abs(v);
   const [n, suf] = a >= 1e12 ? [v/1e12, " B"] : a >= 1e9 ? [v/1e9, " mil M"] : a >= 1e6 ? [v/1e6, " M"] : a >= 1e3 ? [v/1e3, " K"] : [v, ""];
   return n.toLocaleString("es-ES", {minimumFractionDigits: suf ? 1 : 2, maximumFractionDigits:2}) + suf + (cur ? " " + cur : ""); };
 const kv = (c, k, v, cls) => c.append(el("span", "k", k), el("span", "v " + (cls || ""), v));
-function periodoAprox(ts){   // último cierre de trimestre natural, al menos 15 días antes de la publicación
-  const d = ts - 15*86400, y = new Date(d*1000).getUTCFullYear();
-  const cierres = [[y-1,11,31],[y,2,31],[y,5,30],[y,8,30],[y,11,31]].map(([a,m,dd]) => Date.UTC(a,m,dd)/1000).filter(t => t <= d);
-  const t = cierres[cierres.length-1], f = new Date(t*1000);
-  return `T${Math.floor(f.getUTCMonth()/3)+1} ${f.getUTCFullYear()} (aprox., cierre ${fechaDia(t)})`; }
+const offAct = () => (eventosAct && eventosAct.off) || 0, monedaAct = () => (eventosAct && eventosAct.currency) || "";
 function bloque(c, titulo, est, act, fmt){
   c.append(el("h4", "", titulo)); const g = el("div", "kv");
   kv(g, "Estimado antes de resultados", fmt(est)); kv(g, "Informado en los resultados", fmt(act));
   if(est != null && act != null){ const dif = act - est, pct = est !== 0 ? dif / Math.abs(est) * 100 : null;
     kv(g, "Diferencia", `${dif >= 0 ? "+" : ""}${fmt(dif)}${pct == null ? "" : `  (${pct >= 0 ? "+" : ""}${pct.toFixed(1).replace(".", ",")}%)`}`, dif > 0 ? "bueno" : dif < 0 ? "malo" : ""); }
   c.append(g); }
-function botonDatos(c){ const b = el("button", "enl", "Datos de la empresa →"); b.onclick = abrirDatos; c.append(b); }
-function pie(c, crudo){ c.append(el("p", "hint", "Fuente: Yahoo Finance (y SEC EDGAR para completar años anuales de empresas de EEUU). «No disponible» significa que no hay ese dato para este valor."));
-  if(crudo){ const d = el("details", "crudo"); d.append(el("summary", "", "Datos recibidos (diagnóstico)"), el("pre", "", JSON.stringify(crudo, null, 1))); c.append(d); } }
 const enlace = (t, h) => { const x = el("a", "", t); x.href = h; x.target = "_blank"; x.rel = "noopener noreferrer"; return x; };
+function botonDatos(c){ const b = el("button", "enl", "Datos de la empresa →"); b.onclick = abrirDatos; c.append(b); }
+function pie(c, crudo){ c.append(el("p", "hint", "Fuente: Yahoo Finance (con Nasdaq y SEC EDGAR como respaldo para empresas de EEUU). «No disponible» significa que no hay ese dato para este valor."));
+  const d = el("details", "crudo"); d.append(el("summary", "", "Diagnóstico"));
+  if(crudo) d.append(el("pre", "", JSON.stringify(crudo, null, 1)));
+  const p = el("p", "hint"); p.append(enlace("Abrir el diagnóstico del servidor ↗", `${API}/diag?symbol=${encodeURIComponent(sym)}`)); d.append(p); c.append(d); }
+async function obtenerFund(){ const s = sym; let f = cacheFund[s];
+  if(!f){ try{ f = await (await fetch(`${API}/fundamentals?symbol=${encodeURIComponent(s)}`)).json(); if(!f.error) cacheFund[s] = f; }catch(e){ f = {error:String(e.message || e)}; } }
+  return f; }
 
-function abrirResultados(ev){
-  const c = ventana(`Resultados · ${nombreAct || sym}`, 420), cur = (eventosAct && eventosAct.currency) || "", off = (eventosAct && eventosAct.off) || 0;
-  const g = el("div", "kv"); kv(g, "Fecha de publicación", fechaDia(ev.t + off)); kv(g, "Periodo de los resultados", ev.periodo ? String(ev.periodo) : periodoAprox(ev.t + off)); c.append(g);
-  bloque(c, "Beneficios (por acción)", ev.epsEstimate, ev.epsActual, v => v == null ? "No disponible" : num2(v) + (cur ? " " + cur : ""));
-  bloque(c, "Ingresos", ev.revEstimate, ev.revActual, v => abrevD(v, cur));
-  const enl = el("div", "enlaces"), com = el("div", "", "Buscando un comentario de los resultados…"); enl.append(com); botonDatos(enl); c.append(enl); pie(c, ev.raw);
-  const iso = new Date((ev.t + off) * 1000).toISOString().slice(0, 10), lang = /\.MC$/.test(sym) ? "es" : "en";
-  fetch(`${API}/commentary?symbol=${encodeURIComponent(sym)}&name=${encodeURIComponent(nombreAct || sym)}&date=${iso}&lang=${lang}`).then(r => r.json()).then(j => {
+function abrirTrimestre(h){
+  const c = ventana(`Resultados · ${nombreAct || sym}`, 430), cur = monedaAct(), s = sym;
+  const col = colorTrimestre(h), g = el("div", "kv");
+  kv(g, "Periodo de los resultados", trimestreTxt(h.finTrimestre));
+  kv(g, "Fecha de publicación", h.publicado ? fechaDia(h.publicado + offAct()) : "No disponible");
+  kv(g, "Resultado", col === VERDE ? "Mejor de lo estimado" : col === ROJO ? "Peor de lo estimado" : "Mixto o igual a lo estimado", col === VERDE ? "bueno" : col === ROJO ? "malo" : ""); c.append(g);
+  bloque(c, "Beneficios (BPA)", h.epsEstimado, h.epsReal, v => v == null ? "No disponible" : num2(v) + (cur ? " " + cur : ""));
+  const ing = el("div"); c.append(ing);
+  const pintar = real => { ing.innerHTML = ""; bloque(ing, "Ingresos", h.ingresoEstimado, real, v => abrevD(v, cur)); };
+  pintar(h.ingresoReal ?? null);
+  obtenerFund().then(f => { if(s !== sym || !f.quarterly) return; const fin = Date.parse(h.finTrimestre + "T00:00:00Z");
+    const x = (f.quarterly.revenue || []).find(p => Math.abs(Date.parse(p.d) - fin) < 6*86400e3); if(x) pintar(x.v); });
+  const enl = el("div", "enlaces"), com = el("div", "", "Buscando un comentario de los resultados…"); enl.append(com); botonDatos(enl); c.append(enl); pie(c, h);
+  const iso = h.publicado ? new Date((h.publicado + offAct()) * 1000).toISOString().slice(0, 10) : new Date((Date.parse(h.finTrimestre + "T00:00:00Z") / 1000 + 35*86400) * 1000).toISOString().slice(0, 10);
+  fetch(`${API}/commentary?symbol=${encodeURIComponent(sym)}&name=${encodeURIComponent(nombreAct || sym)}&date=${iso}&lang=es`).then(r => r.json()).then(j => {
     com.textContent = ""; const it = (j.items || [])[0];
     if(it) com.append(el("span", "hint", "Comentario de los resultados: "), enlace(it.title + (it.source ? " · " + it.source : "") + " ↗", it.link));
     else com.append(el("span", "hint", "No he encontrado un comentario concreto. "));
     if(j.buscar){ com.append(el("br")); com.append(enlace("Buscar más en Google ↗", j.buscar)); }
   }).catch(() => { com.textContent = "No se pudo buscar el comentario."; }); }
 
+function abrirProximo(p){
+  const c = ventana(`Próximos resultados · ${nombreAct || sym}`, 410), cur = monedaAct(), off = offAct();
+  const fs = p.fechas.map(t => fechaDia(t + off)), g = el("div", "kv");
+  kv(g, "Fecha de presentación (est.)", fs.length > 1 ? `${fs[0]} – ${fs[fs.length-1]}` : fs[0]);
+  if(p.estimada != null) kv(g, "Estado de la fecha", p.estimada ? "Estimada" : "Confirmada");
+  if(p.periodo && /^\d{4}-\d{2}-\d{2}$/.test(p.periodo)) kv(g, "Trimestre que se presentará", trimestreTxt(p.periodo));
+  c.append(g);
+  c.append(el("h4", "", "Beneficios (BPA)")); const g1 = el("div", "kv"); kv(g1, "Estimación media", p.epsEstimado == null ? "No disponible" : num2(p.epsEstimado) + (cur ? " " + cur : "")); c.append(g1);
+  c.append(el("h4", "", "Ingresos")); const g2 = el("div", "kv"); kv(g2, "Estimación media", abrevD(p.ingresosEstimados, cur)); c.append(g2);
+  c.append(el("p", "hint", "Es la estimación media («Avg. Estimate») de los analistas que da Yahoo. Su API pública no permite elegir entre GAAP y normalizado: se muestra el dato que da por defecto."));
+  const enl = el("div", "enlaces"); botonDatos(enl); c.append(enl); pie(c, p); }
+
 function abrirUltimo(){
   const b = barras[barras.length-1], ant = barras[barras.length-2], intr = intradiaActual;
-  const c = ventana(`Último día de cotización · ${fechaDia(b.time)}`, 420), cur = (eventosAct && eventosAct.currency) || "";
+  const c = ventana(`Último día de cotización · ${fechaDia(b.time)}`, 430), cur = monedaAct();
   const g = el("div", "kv"); kv(g, "Valor", nombreAct || sym); kv(g, intr ? "Último precio" : "Cierre", num2(b.close) + (cur ? " " + cur : ""));
   if(ant){ const pct = (b.close - ant.close) / ant.close * 100; kv(g, intr ? "Variación vs vela anterior" : "Variación del día", `${pct >= 0 ? "+" : ""}${pct.toFixed(2).replace(".", ",")}%`, pct >= 0 ? "bueno" : "malo"); }
   kv(g, "Volumen", abrev(b.volume)); c.append(g);
   const enl = el("div", "enlaces"); botonDatos(enl); c.append(enl);
-  c.append(el("h4", "", "Últimas 10 noticias")); const cont = el("div", "", "Cargando noticias…"); c.append(cont);
-  fetch(`${API}/news?symbol=${encodeURIComponent(sym)}`).then(r => r.json()).then(j => {
+  c.append(el("h4", "", "Últimas 10 noticias (en español)")); const cont = el("div", "", "Cargando noticias…"); c.append(cont);
+  fetch(`${API}/news?symbol=${encodeURIComponent(sym)}&name=${encodeURIComponent(nombreAct || sym)}`).then(r => r.json()).then(j => {
     cont.textContent = ""; const items = j.items || [];
-    if(!items.length){ cont.textContent = j.error ? "No se pudieron cargar las noticias: " + j.error : "Yahoo no devuelve noticias para este valor."; return; }
+    if(!items.length){ cont.textContent = j.error ? "No se pudieron cargar las noticias: " + j.error : "No he encontrado noticias en español para este valor."; return; }
     const ol = el("ol", "noti"); items.forEach(n => { const li = el("li"); li.append(enlace(n.title, n.link));
       li.append(el("small", "", [n.publisher, n.t ? fechaDia(n.t) : ""].filter(Boolean).join(" · "))); ol.append(li); });
-    cont.append(ol);
+    cont.append(ol); if(j.fuente) cont.append(el("p", "hint", "Fuente: " + j.fuente));
   }).catch(() => { cont.textContent = "No se pudieron cargar las noticias."; });
   pie(c); }
 
@@ -609,7 +646,7 @@ function grafico(etq, series, cur){
   if(!vals.length) return el("p", "hint", "Sin datos para el gráfico.");
   const mx = Math.max(0, ...vals), mn = Math.min(0, ...vals), rng = (mx - mn) || 1, y = v => pt + (mx - v) / rng * (H - pt - pb);
   const gw = (W - pl - pr) / etq.length, bw = Math.min(24, (gw - 8) / series.length);
-  let g = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Ingresos, beneficios y flujo de caja libre">`;
+  let g = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Free cash flow, CapEx y FCF - CapEx">`;
   for(let i = 0; i <= 4; i++){ const v = mn + rng*i/4, yy = y(v); g += `<line x1="${pl}" x2="${W-pr}" y1="${yy}" y2="${yy}" stroke="#e4e8f0"/><text x="${pl-6}" y="${yy+3}" text-anchor="end" font-size="10" fill="#64748b">${esc(abrevD(v))}</text>`; }
   g += `<line x1="${pl}" x2="${W-pr}" y1="${y(0)}" y2="${y(0)}" stroke="#94a3b8"/>`;
   etq.forEach((p, i) => { const x0 = pl + i*gw + (gw - bw*series.length)/2;
@@ -617,33 +654,42 @@ function grafico(etq, series, cur){
       g += `<rect x="${x0 + j*bw}" y="${Math.min(yy, y0)}" width="${bw-2}" height="${Math.max(1, Math.abs(yy-y0))}" fill="${s.col}" rx="2"><title>${esc(s.n)} · ${esc(p)}: ${esc(abrevD(v, cur))}</title></rect>`; });
     g += `<text x="${pl + i*gw + gw/2}" y="${H-8}" text-anchor="middle" font-size="10.5" fill="#64748b">${esc(p)}</text>`; });
   const w = el("div", "graf"); w.innerHTML = g + "</svg>" + '<div class="lg2">' + series.map(s => `<span><i style="background:${s.col}"></i>${esc(s.n)}</span>`).join("") + "</div>"; return w; }
+const FILAS = [["Ingresos totales", "¿Está creciendo el negocio?", "#2f5bd2"], ["EBITDA", "¿Está mejorando su rentabilidad operativa?", "#0e9aa7"],
+  ["Free cash flow", "¿Convierte sus beneficios en dinero real?", "#1f7a5a"], ["CapEx", "¿Cuánto gasta en nuevas inversiones del negocio?", "#c9892b"],
+  ["FCF - CapEx", "¿Le queda algo de lo ganado?", "#7a3fa0"]];
 function periodoDatos(cont, f, tipo){
   cont.innerHTML = ""; const d = f[tipo] || {}, N = tipo === "annual" ? 5 : 20, cur = f.currency || "";
-  const set = new Set(); ["revenue", "netIncome", "fcf"].forEach(k => (d[k] || []).forEach(x => set.add(x.d)));
+  const set = new Set(); ["revenue", "ebitda", "ocf", "capex"].forEach(k => (d[k] || []).forEach(x => set.add(x.d)));
   const ps = [...set].sort().slice(-N);
-  if(!ps.length){ cont.append(el("p", "hint", "Yahoo no ofrece estos datos para este valor.")); return; }
+  if(!ps.length){ cont.append(el("p", "hint", "No hay estos datos para este valor.")); return; }
   const etq = ps.map(p => tipo === "annual" ? p.slice(0, 4) : `T${Math.ceil(Number(p.slice(5, 7))/3)} ${p.slice(2, 4)}`);
   const val = (arr, p) => { const x = (arr || []).find(x => x.d === p); return x ? x.v : null; };
-  const filas = [["Ingresos", "revenue", "#2f5bd2"], ["Beneficios", "netIncome", "#1f7a5a"], ["Flujo de caja libre", "fcf", "#c9892b"]];
+  const rev = p => val(d.revenue, p), ebd = p => val(d.ebitda, p), ocf = p => val(d.ocf, p);
+  const cap = p => { const v = val(d.capex, p); return v == null ? null : Math.abs(v); };   // CapEx: gasto, en positivo
+  const resta = p => { const a = ocf(p), b = cap(p); return a != null && b != null ? a - b : null; };
+  const fns = [rev, ebd, ocf, cap, resta];
   const t = el("table", "tb"), cab = el("tr"); cab.append(el("th", "", cur ? `(${cur})` : ""), ...etq.map(e => el("th", "", e))); t.append(cab);
-  filas.forEach(([n, k]) => { const tr = el("tr"); tr.append(el("td", "", n), ...ps.map(p => el("td", "", abrevD(val(d[k], p))))); t.append(tr); });
+  FILAS.forEach(([n, pista], i) => { const tr = el("tr"), td = el("td"); td.append(el("b", "", n), el("br"), el("small", "hint", pista)); tr.append(td, ...ps.map(p => el("td", "", abrevD(fns[i](p))))); t.append(tr); });
   const tw = el("div", "tabla"); tw.append(t); cont.append(tw);
-  cont.append(el("p", "hint", `${ps.length} ${tipo === "annual" ? "años" : "trimestres"} disponibles (se piden ${N}).` + (f.fuentes && f.fuentes.length ? ` Fuente: ${f.fuentes.join(" + ")}.` : "")));
-  cont.append(grafico(etq, filas.map(([n, k, col]) => ({n, col, v: ps.map(p => val(d[k], p))})), cur)); }
+  cont.append(el("p", "hint", `${ps.length} ${tipo === "annual" ? "años" : "trimestres"} disponibles (se piden ${N}).` + (f.fuentes && f.fuentes.length ? ` Fuente: ${f.fuentes.join(" + ")}.` : "") + " CapEx se muestra como gasto (en positivo)."));
+  cont.append(grafico(etq, FILAS.slice(2).map(([n, , col], i) => ({n, col, v: ps.map(fns[i + 2])})), cur)); }
 async function abrirDatos(){
-  const c = ventana(`Datos de la empresa · ${nombreAct || sym}`, 660); c.append(el("p", "hint", "Cargando datos de la empresa…"));
-  let f = cacheFund[sym];
-  try{ if(!f){ f = await (await fetch(`${API}/fundamentals?symbol=${encodeURIComponent(sym)}`)).json(); if(!f.error) cacheFund[sym] = f; } }catch(e){ f = {error: String(e.message || e)}; }
-  c.innerHTML = ""; const cur = (eventosAct && eventosAct.currency) || f.currency || "";
-  c.append(el("h4", "", "Dividendo anual")); const dv = dividendos(), g = el("div", "kv");
-  if(!dv) kv(g, "Dividendos", "No disponible");
-  else if(!Object.keys(dv.porAnio).length) kv(g, "Dividendos", "No paga dividendo (según Yahoo)");
-  else { kv(g, "Últimos 12 meses (por acción)", num2(dv.ttm) + (cur ? " " + cur : ""));
-    if(dv.rend != null) kv(g, "Rentabilidad por dividendo", dv.rend.toFixed(2).replace(".", ",") + " %");
+  const c = ventana(`Datos de la empresa · ${nombreAct || sym}`, 720); c.append(el("p", "hint", "Cargando datos de la empresa…"));
+  const f = await obtenerFund(), cur = monedaAct() || f.currency || "", off = offAct();
+  c.innerHTML = ""; c.append(el("h4", "", "Dividendo")); const dv = dividendos(), g = el("div", "kv");
+  if(!dv) kv(g, "Rentabilidad por dividendo", "No disponible");
+  else if(!Object.keys(dv.porAnio).length) kv(g, "Rentabilidad por dividendo", "0 % (no paga dividendo, según Yahoo)");
+  else { kv(g, "Rentabilidad por dividendo", dv.rend != null ? dv.rend.toFixed(2).replace(".", ",") + " %" : "No disponible");
+    kv(g, "Dividendo anual (últimos 12 meses, por acción)", num2(dv.ttm) + (cur ? " " + cur : ""));
     const anyo = new Date().getUTCFullYear(); Object.keys(dv.porAnio).map(Number).sort().slice(-6).forEach(a => kv(g, a === anyo ? `${a} (en curso)` : String(a), num2(dv.porAnio[a]) + (cur ? " " + cur : ""))); }
   c.append(g);
-  c.append(el("h4", "", "Ingresos, beneficios y flujo de caja libre"));
-  if(f.error && !(f.annual && f.annual.revenue && f.annual.revenue.length)){ c.append(el("p", "hint", "No se pudieron cargar los datos financieros: " + f.error)); pie(c, f); return; }
+  c.append(el("h4", "", "Resultados trimestrales")); const g2 = el("div", "kv"), r = resumenAct;
+  const hr = r ? [...(r.historial || [])].reverse() : [], ult = hr.find(h => h.publicado) || hr.find(h => h.epsReal != null);
+  kv(g2, "Últimos resultados presentados", ult ? (ult.publicado ? fechaDia(ult.publicado + off) : "Fecha no disponible") + ` (trimestre cerrado el ${fechaISO(ult.finTrimestre)})` : "No disponible");
+  const p = r && r.proximo, fs = p && p.fechas ? p.fechas.map(t => fechaDia(t + off)) : [];
+  kv(g2, "Próximos resultados (fecha estimada)", fs.length ? (fs.length > 1 ? `${fs[0]} – ${fs[fs.length-1]}` : fs[0]) : "No disponible"); c.append(g2);
+  c.append(el("h4", "", "Datos financieros"));
+  if(f.error && !(f.annual && ((f.annual.revenue || []).length || (f.annual.ebitda || []).length))){ c.append(el("p", "hint", "No se pudieron cargar los datos financieros: " + f.error)); pie(c, f); return; }
   const pest = el("div", "pest"), cont = el("div"), bA = el("button", "", "Anual"), bT = el("button", "", "Trimestral");
   const ir = tipo => { bA.setAttribute("aria-pressed", String(tipo === "annual")); bT.setAttribute("aria-pressed", String(tipo === "quarterly")); periodoDatos(cont, f, tipo); };
   bA.onclick = () => ir("annual"); bT.onclick = () => ir("quarterly"); pest.append(bA, bT); c.append(pest, cont); ir("annual"); pie(c); }
