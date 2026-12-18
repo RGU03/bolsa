@@ -658,8 +658,12 @@ async function load(s){
   $("msg").textContent = "Cargando " + sym + "…";
   try{
     const cfg = INTERVALOS[$("intervalo").value], intradia = /^\d+m$/.test(cfg.i);
-    const r = await fetch(`${API}/chart?symbol=${encodeURIComponent(sym)}&range=${cfg.r}&interval=${cfg.i}`);
-    const j = await r.json(), res = j.chart && j.chart.result && j.chart.result[0];
+    const pedir = async rango => { const j = await (await fetch(`${API}/chart?symbol=${encodeURIComponent(sym)}&range=${rango}&interval=${cfg.i}`)).json(); return {j, res: j.chart && j.chart.result && j.chart.result[0]}; };
+    let {j, res} = await pedir(cfg.r);
+    // Si Yahoo devuelve velas mensuales cuando se piden diarias o semanales, se vuelve a pedir con un periodo concreto
+    const mediana = ts => { const d = []; for(let i = 1; i < ts.length; i++) d.push(ts[i] - ts[i-1]); d.sort((x, y) => x - y); return d.length ? d[d.length >> 1] / 86400 : 0; };
+    if(res && res.timestamp && (cfg.i === "1d" || cfg.i === "1wk") && ((res.meta && res.meta.dataGranularity && res.meta.dataGranularity !== cfg.i) || mediana(res.timestamp) > (cfg.i === "1d" ? 10 : 20))){
+      ({j, res} = await pedir(cfg.i === "1d" ? "20y" : "30y")); }
     if(!res || !res.timestamp) throw new Error((j.chart&&j.chart.error&&j.chart.error.description)||"Sin datos");
     const q = res.indicators.quote[0], off = res.meta.gmtoffset || 0;
     let bars = [];
