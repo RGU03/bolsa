@@ -561,7 +561,7 @@ function bloque(c, titulo, est, act, fmt){
     kv(g, "Diferencia", `${dif >= 0 ? "+" : ""}${fmt(dif)}${pct == null ? "" : `  (${pct >= 0 ? "+" : ""}${pct.toFixed(1).replace(".", ",")}%)`}`, dif > 0 ? "bueno" : dif < 0 ? "malo" : ""); }
   c.append(g); }
 function botonDatos(c){ const b = el("button", "enl", "Datos de la empresa →"); b.onclick = abrirDatos; c.append(b); }
-function pie(c, crudo){ c.append(el("p", "hint", "Fuente: Yahoo Finance. «No disponible» significa que Yahoo no ofrece ese dato para este valor."));
+function pie(c, crudo){ c.append(el("p", "hint", "Fuente: Yahoo Finance (y SEC EDGAR para completar años anuales de empresas de EEUU). «No disponible» significa que no hay ese dato para este valor."));
   if(crudo){ const d = el("details", "crudo"); d.append(el("summary", "", "Datos recibidos (diagnóstico)"), el("pre", "", JSON.stringify(crudo, null, 1))); c.append(d); } }
 const enlace = (t, h) => { const x = el("a", "", t); x.href = h; x.target = "_blank"; x.rel = "noopener noreferrer"; return x; };
 
@@ -625,7 +625,7 @@ function periodoDatos(cont, f, tipo){
   const t = el("table", "tb"), cab = el("tr"); cab.append(el("th", "", cur ? `(${cur})` : ""), ...etq.map(e => el("th", "", e))); t.append(cab);
   filas.forEach(([n, k]) => { const tr = el("tr"); tr.append(el("td", "", n), ...ps.map(p => el("td", "", abrevD(val(d[k], p))))); t.append(tr); });
   const tw = el("div", "tabla"); tw.append(t); cont.append(tw);
-  cont.append(el("p", "hint", `${ps.length} ${tipo === "annual" ? "años" : "trimestres"} disponibles en Yahoo (se piden ${N}).`));
+  cont.append(el("p", "hint", `${ps.length} ${tipo === "annual" ? "años" : "trimestres"} disponibles (se piden ${N}).` + (f.fuentes && f.fuentes.length ? ` Fuente: ${f.fuentes.join(" + ")}.` : "")));
   cont.append(grafico(etq, filas.map(([n, k, col]) => ({n, col, v: ps.map(p => val(d[k], p))})), cur)); }
 async function abrirDatos(){
   const c = ventana(`Datos de la empresa · ${nombreAct || sym}`, 660); c.append(el("p", "hint", "Cargando datos de la empresa…"));
