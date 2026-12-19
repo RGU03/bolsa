@@ -579,6 +579,7 @@ function bloque(c, titulo, est, act, fmt){
 const enlace = (t, h) => { const x = el("a", "", t); x.href = h; x.target = "_blank"; x.rel = "noopener noreferrer"; return x; };
 function botonDatos(c){ const b = el("button", "enl", "Datos de la empresa →"); b.onclick = abrirDatos; c.append(b); }
 function pie(c, crudo){ c.append(el("p", "hint", "Fuentes: TradingView y Yahoo Finance (y Nasdaq y SEC EDGAR como respaldo para empresas de EEUU). «No disponible» significa que ninguna fuente tiene ese dato para este valor."));
+  if(crudo && crudo.ebitdaDerivado) c.append(el("p", "hint", "Cuando Yahoo no ofrece EBITDA directamente, se calcula como EBIT + depreciación y amortización."));
   const d = el("details", "crudo"); d.append(el("summary", "", "Diagnóstico"));
   if(crudo) d.append(el("pre", "", JSON.stringify(crudo, null, 1)));
   const p = el("p", "hint"); p.append(enlace("Abrir el diagnóstico del servidor ↗", `${API}/diag?symbol=${encodeURIComponent(sym)}`)); d.append(p); c.append(d); }
@@ -694,7 +695,7 @@ async function abrirDatos(){
   if(f.error && !(f.annual && ((f.annual.revenue || []).length || (f.annual.ebitda || []).length))){ c.append(el("p", "hint", "No se pudieron cargar los datos financieros: " + f.error)); pie(c, f); return; }
   const pest = el("div", "pest"), cont = el("div"), bA = el("button", "", "Anual"), bT = el("button", "", "Trimestral");
   const ir = tipo => { bA.setAttribute("aria-pressed", String(tipo === "annual")); bT.setAttribute("aria-pressed", String(tipo === "quarterly")); periodoDatos(cont, f, tipo); };
-  bA.onclick = () => ir("annual"); bT.onclick = () => ir("quarterly"); pest.append(bA, bT); c.append(pest, cont); ir("annual"); pie(c); }
+  bA.onclick = () => ir("annual"); bT.onclick = () => ir("quarterly"); pest.append(bA, bT); c.append(pest, cont); ir("annual"); pie(c, f); }
 
 // ---------- Carga de datos ----------
 let nombreAct = null;
