@@ -579,7 +579,7 @@ function bloque(c, titulo, est, act, fmt){
 const enlace = (t, h) => { const x = el("a", "", t); x.href = h; x.target = "_blank"; x.rel = "noopener noreferrer"; return x; };
 function botonDatos(c){ const b = el("button", "enl", "Datos de la empresa →"); b.onclick = abrirDatos; c.append(b); }
 function pie(c, crudo, soloYahoo = false){ c.append(el("p", "hint", soloYahoo
-  ? "Datos financieros: únicamente Yahoo Finance. Solo se muestran valores devueltos directamente por Yahoo, sin combinarlos con otras fuentes ni calcularlos. Si falta un valor, aparecerá como «No disponible»."
+  ? "Datos financieros: únicamente Yahoo Finance. El EBITDA se calcula solo cuando Yahoo no lo devuelve y sí proporciona resultado operativo y depreciación y amortización para el mismo periodo. Si falta alguno, aparecerá como «No disponible»."
   : "Fuentes: TradingView y Yahoo Finance (y Nasdaq y SEC EDGAR como respaldo para empresas de EEUU). «No disponible» significa que ninguna fuente tiene ese dato para este valor."));
   const d = el("details", "crudo"); d.append(el("summary", "", "Diagnóstico"));
   if(crudo) d.append(el("pre", "", JSON.stringify(crudo, null, 1)));
@@ -673,9 +673,9 @@ function periodoDatos(cont, f, tipo){
   const resta = p => { const a = ocf(p), b = cap(p); return a != null && b != null ? a - b : null; };
   const fns = [rev, ebd, ocf, cap, resta];
   const t = el("table", "tb"), cab = el("tr"); cab.append(el("th", "", cur ? `(${cur})` : ""), ...etq.map(e => el("th", "", e))); t.append(cab);
-  FILAS.forEach(([n, pista], i) => { const tr = el("tr"), td = el("td"); td.append(el("b", "", n), el("br"), el("small", "hint", pista)); tr.append(td, ...ps.map(p => el("td", "", abrevD(fns[i](p))))); t.append(tr); });
+  FILAS.forEach(([n, pista], i) => { const tr = el("tr"), td = el("td"); td.append(el("b", "", n), el("br"), el("small", "hint", pista)); tr.append(td, ...ps.map(p => { const celda = el("td", "", abrevD(fns[i](p)) + (i === 1 && (f.calculados?.[tipo] || []).includes(p) ? "*" : "")); if(i === 1 && (f.calculados?.[tipo] || []).includes(p)) celda.title = "Calculado con datos de Yahoo: resultado operativo + depreciación y amortización"; return celda; })); t.append(tr); });
   const tw = el("div", "tabla"); tw.append(t); cont.append(tw);
-  cont.append(el("p", "hint", `${ps.length} ${tipo === "annual" ? "años" : "trimestres"} disponibles (se piden ${N}).` + (f.fuentes && f.fuentes.length ? ` Fuente: ${f.fuentes.join(" + ")}.` : "") + " CapEx se muestra como gasto (en positivo)."));
+  cont.append(el("p", "hint", `${ps.length} ${tipo === "annual" ? "años" : "trimestres"} disponibles (se piden ${N}).` + (f.fuentes && f.fuentes.length ? ` Fuente: ${f.fuentes.join(" + ")}.` : "") + ((f.calculados?.[tipo] || []).length ? " * EBITDA calculado como resultado operativo + depreciación y amortización (datos de Yahoo)." : "") + " CapEx se muestra como gasto (en positivo)."));
   cont.append(grafico(etq, FILAS.slice(2).map(([n, , col], i) => ({n, col, v: ps.map(fns[i + 2])})), cur)); }
 async function abrirDatos(){
   const c = ventana(`Datos de la empresa · ${nombreAct || sym}`, 720); c.append(el("p", "hint", "Cargando datos de la empresa…"));
