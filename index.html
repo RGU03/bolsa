@@ -578,7 +578,7 @@ function bloque(c, titulo, est, act, fmt){
   c.append(g); }
 const enlace = (t, h) => { const x = el("a", "", t); x.href = h; x.target = "_blank"; x.rel = "noopener noreferrer"; return x; };
 function botonDatos(c){ const b = el("button", "enl", "Datos de la empresa →"); b.onclick = abrirDatos; c.append(b); }
-function pie(c, crudo){ c.append(el("p", "hint", "Fuente: Yahoo Finance (con Nasdaq y SEC EDGAR como respaldo para empresas de EEUU). «No disponible» significa que no hay ese dato para este valor."));
+function pie(c, crudo){ c.append(el("p", "hint", "Fuentes: TradingView y Yahoo Finance (y Nasdaq y SEC EDGAR como respaldo para empresas de EEUU). «No disponible» significa que ninguna fuente tiene ese dato para este valor."));
   const d = el("details", "crudo"); d.append(el("summary", "", "Diagnóstico"));
   if(crudo) d.append(el("pre", "", JSON.stringify(crudo, null, 1)));
   const p = el("p", "hint"); p.append(enlace("Abrir el diagnóstico del servidor ↗", `${API}/diag?symbol=${encodeURIComponent(sym)}`)); d.append(p); c.append(d); }
@@ -591,6 +591,7 @@ function abrirTrimestre(h){
   const col = colorTrimestre(h), g = el("div", "kv");
   kv(g, "Periodo de los resultados", trimestreTxt(h.finTrimestre));
   kv(g, "Fecha de publicación", h.publicado ? fechaDia(h.publicado + offAct()) : "No disponible");
+  if(h.origen) kv(g, "Fuente de los datos", h.origen);
   kv(g, "Resultado", col === VERDE ? "Mejor de lo estimado" : col === ROJO ? "Peor de lo estimado" : "Mixto o igual a lo estimado", col === VERDE ? "bueno" : col === ROJO ? "malo" : ""); c.append(g);
   bloque(c, "Beneficios (BPA)", h.epsEstimado, h.epsReal, v => v == null ? "No disponible" : num2(v) + (cur ? " " + cur : ""));
   const ing = el("div"); c.append(ing);
@@ -612,11 +613,12 @@ function abrirProximo(p){
   const fs = p.fechas.map(t => fechaDia(t + off)), g = el("div", "kv");
   kv(g, "Fecha de presentación (est.)", fs.length > 1 ? `${fs[0]} – ${fs[fs.length-1]}` : fs[0]);
   if(p.estimada != null) kv(g, "Estado de la fecha", p.estimada ? "Estimada" : "Confirmada");
+  if(p.origen) kv(g, "Fuente de los datos", p.origen);
   if(p.periodo && /^\d{4}-\d{2}-\d{2}$/.test(p.periodo)) kv(g, "Trimestre que se presentará", trimestreTxt(p.periodo));
   c.append(g);
   c.append(el("h4", "", "Beneficios (BPA)")); const g1 = el("div", "kv"); kv(g1, "Estimación media", p.epsEstimado == null ? "No disponible" : num2(p.epsEstimado) + (cur ? " " + cur : "")); c.append(g1);
   c.append(el("h4", "", "Ingresos")); const g2 = el("div", "kv"); kv(g2, "Estimación media", abrevD(p.ingresosEstimados, cur)); c.append(g2);
-  c.append(el("p", "hint", "Es la estimación media («Avg. Estimate») de los analistas que da Yahoo. Su API pública no permite elegir entre GAAP y normalizado: se muestra el dato que da por defecto."));
+  c.append(el("p", "hint", "Es la estimación media de los analistas. TradingView y Yahoo no permiten elegir entre GAAP y normalizado: se muestra el dato que dan por defecto."));
   const enl = el("div", "enlaces"); botonDatos(enl); c.append(enl); pie(c, p); }
 
 function abrirUltimo(){
