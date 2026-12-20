@@ -183,7 +183,7 @@ details.crudo{margin-top:12px;color:var(--muted);font-size:11.5px}details.crudo 
       <label class="tg"><input type="checkbox" class="sma" value="200" checked><span><i style="--c:#7a3fa0"></i>Media 200</span></label>
       <label class="tg"><input type="checkbox" id="showMacd" checked><span><i style="--c:#2f5bd2"></i>MACD</span></label>
       <label class="tg"><input type="checkbox" id="showVol" checked><span><i style="--c:#1f7a5a"></i>Volumen</span></label>
-      <label class="tg"><input type="checkbox" id="showEv" checked><span><i style="--c:#7c3aed"></i>Marcas de resultados</span></label>
+      <label class="tg"><input type="checkbox" id="showEv" checked><span><i style="--c:#7c3aed"></i>Resultados, dividendos y última vela</span></label>
       <p class="hint leg"><i style="background:#1f7a5a"></i>Ingresos y BPA mejores que lo estimado<br><i style="background:#b5412f"></i>Ingresos y BPA peores<br><i style="background:#eab308"></i>Mixtos, iguales o datos incompletos<br><i style="background:#7c3aed"></i>Último día de cotización</p>
     </div>
   </aside>
@@ -479,7 +479,7 @@ chart.subscribeCrosshairMove(param => leyenda(param.time));
 new ResizeObserver(() => leyenda(ultimoT)).observe($("main"));
 
 // ---------- Marcas: resultados trimestrales, próximos resultados y último día de cotización ----------
-const VERDE = "#1f7a5a", ROJO = "#b5412f", AMARILLO = "#eab308", MORADO = "#7c3aed";
+const VERDE = "#1f7a5a", ROJO = "#b5412f", AMARILLO = "#eab308", MORADO = "#7c3aed", AZUL = "#2563eb";
 let eventosAct = null, resumenAct = null, marcasData = []; const cacheEv = {}, cacheRes = {}, cacheFund = {};
 function colorTrimestre(h){   // ambos indicadores deben superar/quedar por debajo de sus estimaciones
   const vals = [h.ingresoReal, h.ingresoEstimado, h.epsReal, h.epsEstimado];
@@ -499,6 +499,15 @@ function indiceFin(dia){   // vela del último día de cotización hasta esa fec
   let k = -1; for(let i = 0; i < n; i++){ if(b[i].time <= dia + 86399) k = i; else break; }
   if(k < 0 || (k === n-1 && dia > b[k].time + 5*86400)) return -1;
   return k; }
+function logicoFechaFutura(dia){
+  const cfg = INTERVALOS[$("intervalo").value];
+  return cfg.i === "1d" ? barras.length - 1 + (dia/86400 - dias[dias.length-1]) * 5/7 : diaALogico(dia/86400);
+}
+function ajustarVistaProximo(){
+  const m = marcasData.find(x => x.tipo === "proximo"); if(!m || !barras.length) return;
+  const visible = chart.timeScale().getVisibleLogicalRange(), logical = logicoFechaFutura(m.dia);
+  if(visible && logical > visible.to - 2) chart.timeScale().setVisibleLogicalRange({from:visible.from, to:logical + 2});
+}
 function construirMarcas(){
   marcasData = []; const r = resumenAct;
   if(r && barras.length){
@@ -515,12 +524,17 @@ function construirMarcas(){
     if(siguiente){
       const dia = Math.floor((siguiente + off) / 86400) * 86400;
       marcasData.push({tipo:"proximo", dia, p, col:AMARILLO});
-      const cfg = INTERVALOS[$("intervalo").value], logical = cfg.i === "1d"
-        ? barras.length - 1 + (dia/86400 - dias[dias.length-1]) * 5/7 : diaALogico(dia/86400);
-      const visible = chart.timeScale().getVisibleLogicalRange();
-      if(visible && logical > visible.to - 2) chart.timeScale().setVisibleLogicalRange({from:visible.from, to:logical + 2});
-    } }
-  redibujarMarcas(); }
+    }
+    for(const d of (eventosAct && eventosAct.dividends) || []){
+      if(!d.t || d.v == null) continue;
+      const dia = Math.floor((d.t + off) / 86400) * 86400, i = indiceFin(dia);
+      if(i < 0 || dia/86400 < dias[0] || dia/86400 > dias[dias.length-1] + paso()) continue;
+      const previo = indiceFin(dia - 86400), precio = previo >= 0 ? barras[previo].close : null;
+      marcasData.push({tipo:"dividendo", i, dia, valor:d.v, porcentaje:precio > 0 ? d.v/precio*100 : null, col:AZUL});
+    }
+  }
+  if(barras.length) marcasData.push({tipo:"ultimo", i:barras.length-1, col:MORADO});
+  ajustarVistaProximo(); redibujarMarcas(); }
 const pedirJson = async ruta => { try{ return await (await fetch(API + ruta)).json(); }catch(e){ return {error:String(e.message || e)}; } };
 async function pedirEventos(s){
   if(cacheEv[s] && cacheRes[s]){ eventosAct = cacheEv[s]; resumenAct = cacheRes[s]; construirMarcas(); return; }
@@ -536,8 +550,10 @@ function marcasPx(W, H){
   if(!$("showEv").checked || !barras.length) return [];
   const ts = chart.timeScale(), out = [], cfg = INTERVALOS[$("intervalo").value];
   for(const m of marcasData){
-    const l = m.tipo === "proximo" ? (cfg.i === "1d" ? barras.length - 1 + (m.dia/86400 - dias[dias.length-1]) * 5/7 : diaALogico(m.dia/86400)) : m.i;
-    const x = ts.logicalToCoordinate(l); if(x != null && x >= 0 && x <= W) out.push({...m, x, y:H-10}); }
+    const l = m.tipo === "proximo" ? logicoFechaFutura(m.dia) : m.i;
+    const x = ts.logicalToCoordinate(l); if(x != null && x >= 0 && x <= W){
+      const fila = out.filter(o => Math.abs(o.x-x) < 12).length;
+      out.push({...m, x, y:H-10-fila*15}); } }
   return out; }
 function marcaEn(x, y){ const W = chart.timeScale().width(), H = chart.panes()[0].getHeight();
   return marcasPx(W, H).reverse().find(m => Math.hypot(m.x-x, m.y-y) <= 9) || null; }
@@ -552,7 +568,7 @@ class Marcas {
 const primMarcas = new Marcas(); candles.attachPrimitive(primMarcas);
 const redibujarMarcas = () => primMarcas.requestUpdate && primMarcas.requestUpdate();
 $("showEv").addEventListener("change", redibujarMarcas);
-const abrirMarca = m => m.tipo === "proximo" ? abrirProximo(m.p) : abrirTrimestre(m.h);
+const abrirMarca = m => m.tipo === "proximo" ? abrirProximo(m.p) : m.tipo === "ultimo" ? abrirUltimo() : m.tipo === "dividendo" ? abrirDividendo(m) : abrirTrimestre(m.h);
 
 // ---------- Ventanas flotantes ----------
 let zVent = 100;
@@ -650,6 +666,14 @@ function abrirUltimo(){
     cont.append(ol); if(j.fuente) cont.append(el("p", "hint", "Fuente: " + j.fuente));
   }).catch(() => { cont.textContent = "No se pudieron cargar las noticias."; });
   pie(c); }
+function abrirDividendo(m){
+  const c = ventana(`Dividendo · ${nombreAct || sym}`, 390), cur = monedaAct(), g = el("div", "kv");
+  kv(g, "Fecha de descuento", fechaDia(m.dia));
+  kv(g, "Dividendo por acción", num2(m.valor) + (cur ? " " + cur : ""));
+  kv(g, "Porcentaje sobre el cierre anterior", m.porcentaje == null ? "No disponible" : m.porcentaje.toFixed(2).replace(".", ",") + " %");
+  c.append(g, el("p", "hint", "El porcentaje se calcula como dividendo por acción dividido por el cierre de la sesión anterior a la fecha ex-dividendo."));
+  const enl = el("div", "enlaces"); botonDatos(enl); c.append(enl); pie(c);
+}
 
 function dividendos(){ const ev = eventosAct; if(!ev || !ev.dividends) return null;
   const hace1 = Date.now()/1000 - 365*86400, porAnio = {};
@@ -744,6 +768,7 @@ async function load(s){
     dias = bars.map(b => b.time / 86400); calcPaso(); leyenda(); pedirEventos(sym);
     const nb = bars.length, hueco = nb > 400 ? 50 : Math.round(nb * 0.12), visibles = nb > 400 ? 360 : nb;
     chart.timeScale().setVisibleLogicalRange({from: nb - visibles - 0.5, to: nb - 1 + hueco});   // más de 400 velas: 360 visibles y un hueco de 50 a la derecha
+    ajustarVistaProximo();
     const meta = res.meta;
     info(meta, bars[bars.length-1]);
     dibujar();
