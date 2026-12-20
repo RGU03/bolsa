@@ -731,7 +731,7 @@ async function abrirDatos(){
   if(f.error && !(f.annual && ((f.annual.revenue || []).length || (f.annual.ebitda || []).length))){ c.append(el("p", "hint", "No se pudieron cargar los datos financieros: " + f.error)); pie(c, f, true); return; }
   const pest = el("div", "pest"), cont = el("div"), bA = el("button", "", "Anual"), bT = el("button", "", "Trimestral");
   const ir = tipo => { bA.setAttribute("aria-pressed", String(tipo === "annual")); bT.setAttribute("aria-pressed", String(tipo === "quarterly")); periodoDatos(cont, f, tipo); };
-  bA.onclick = () => ir("annual"); bT.onclick = () => ir("quarterly"); pest.append(bA, bT); c.append(pest, cont); ir("annual"); pie(c, f, true); }
+  bA.onclick = () => ir("annual"); bT.onclick = () => ir("quarterly"); pest.append(bA, bT); c.append(pest, cont); ir("quarterly"); pie(c, f, true); }
 
 // ---------- Carga de datos ----------
 let nombreAct = null;
