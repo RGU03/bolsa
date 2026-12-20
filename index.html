@@ -502,15 +502,24 @@ function indiceFin(dia){   // vela del último día de cotización hasta esa fec
 function construirMarcas(){
   marcasData = []; const r = resumenAct;
   if(r && barras.length){
-    const porVela = new Map(), off = (eventosAct && eventosAct.off) || 0;
-    for(const h of r.historial || []){ if(!h.publicado) continue;
-      const dia = Math.floor((h.publicado + off) / 86400) * 86400;
-      const diaEnDias = dia / 86400;
-      if(diaEnDias < dias[0] || diaEnDias > dias[dias.length-1] + paso()) continue;
-      const i = indiceFin(dia); if(i >= 0) porVela.set(i, {tipo:"trimestre", i, h, col:colorTrimestre(h)}); }
-    marcasData = [...porVela.values()];
+    const off = (eventosAct && eventosAct.off) || 0;
+    const ultimo = [...(r.historial || [])].filter(h => h.publicado && (h.epsReal != null || h.ingresoReal != null))
+      .sort((a, b) => b.publicado - a.publicado)[0];
+    if(ultimo){
+      const dia = Math.floor((ultimo.publicado + off) / 86400) * 86400;
+      const i = indiceFin(dia);
+      if(i >= 0) marcasData.push({tipo:"trimestre", i, h:ultimo, col:colorTrimestre(ultimo)});
+    }
     const p = r.proximo;
-    if(p && p.fechas && p.fechas.length) marcasData.push({tipo:"proximo", dia:Math.floor((p.fechas[0] + ((eventosAct && eventosAct.off) || 0)) / 86400) * 86400, p, col:AMARILLO}); }
+    const siguiente = p && (p.fechas || []).find(t => t > barras[barras.length-1].time);
+    if(siguiente){
+      const dia = Math.floor((siguiente + off) / 86400) * 86400;
+      marcasData.push({tipo:"proximo", dia, p, col:AMARILLO});
+      const cfg = INTERVALOS[$("intervalo").value], logical = cfg.i === "1d"
+        ? barras.length - 1 + (dia/86400 - dias[dias.length-1]) * 5/7 : diaALogico(dia/86400);
+      const visible = chart.timeScale().getVisibleLogicalRange();
+      if(visible && logical > visible.to - 2) chart.timeScale().setVisibleLogicalRange({from:visible.from, to:logical + 2});
+    } }
   redibujarMarcas(); }
 const pedirJson = async ruta => { try{ return await (await fetch(API + ruta)).json(); }catch(e){ return {error:String(e.message || e)}; } };
 async function pedirEventos(s){
@@ -529,8 +538,6 @@ function marcasPx(W, H){
   for(const m of marcasData){
     const l = m.tipo === "proximo" ? (cfg.i === "1d" ? barras.length - 1 + (m.dia/86400 - dias[dias.length-1]) * 5/7 : diaALogico(m.dia/86400)) : m.i;
     const x = ts.logicalToCoordinate(l); if(x != null && x >= 0 && x <= W) out.push({...m, x, y:H-10}); }
-  const xl = ts.logicalToCoordinate(barras.length-1);
-  if(xl != null && xl >= 0 && xl <= W) out.push({tipo:"ultimo", x:xl, y:out.some(o => Math.abs(o.x-xl) < 12) ? H-26 : H-10, col:MORADO});
   return out; }
 function marcaEn(x, y){ const W = chart.timeScale().width(), H = chart.panes()[0].getHeight();
   return marcasPx(W, H).reverse().find(m => Math.hypot(m.x-x, m.y-y) <= 9) || null; }
@@ -545,7 +552,7 @@ class Marcas {
 const primMarcas = new Marcas(); candles.attachPrimitive(primMarcas);
 const redibujarMarcas = () => primMarcas.requestUpdate && primMarcas.requestUpdate();
 $("showEv").addEventListener("change", redibujarMarcas);
-const abrirMarca = m => m.tipo === "ultimo" ? abrirUltimo() : m.tipo === "proximo" ? abrirProximo(m.p) : abrirTrimestre(m.h);
+const abrirMarca = m => m.tipo === "proximo" ? abrirProximo(m.p) : abrirTrimestre(m.h);
 
 // ---------- Ventanas flotantes ----------
 let zVent = 100;
