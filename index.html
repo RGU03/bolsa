@@ -606,7 +606,7 @@ function bloque(c, titulo, est, act, fmt){
 const enlace = (t, h) => { const x = el("a", "", t); x.href = h; x.target = "_blank"; x.rel = "noopener noreferrer"; return x; };
 function botonDatos(c){ const b = el("button", "enl", "Datos de la empresa →"); b.onclick = abrirDatos; c.append(b); }
 function pie(c, crudo, soloYahoo = false){ c.append(el("p", "hint", soloYahoo
-  ? "Datos financieros: únicamente Yahoo Finance. Si Yahoo no devuelve EBITDA, se calcula cuando están disponibles las partidas necesarias del mismo periodo; los valores calculados llevan asterisco y muestran su fórmula."
+  ? "Datos financieros: se prioriza Yahoo Finance y TradingView completa los periodos que falten. Si ninguna fuente devuelve EBITDA, se calcula cuando están disponibles las partidas necesarias; los valores calculados llevan asterisco y muestran su fórmula."
   : "Fuentes: TradingView y Yahoo Finance (y Nasdaq y SEC EDGAR como respaldo para empresas de EEUU). «No disponible» significa que ninguna fuente tiene ese dato para este valor."));
   const d = el("details", "crudo"); d.append(el("summary", "", "Diagnóstico"));
   if(crudo) d.append(el("pre", "", JSON.stringify(crudo, null, 1)));
