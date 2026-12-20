@@ -1,6 +1,4 @@
-"""Búsquedas diarias de bolsa -> Telegram + listas en la app.
-Compra: acciones del S&P 500, Nasdaq 100, bolsa española y alemana (divergencia alcista en valles del MACD).
-Venta: valores de tus listas de favoritos (rotura bajista tras 2 días de MACD bajando)."""
+"""Búsqueda diaria de ondas negativas del histograma MACD -> Telegram + lista en la app."""
 import io, os, re, sys, time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
@@ -91,49 +89,52 @@ def ema(v, n):
         out[i] = e
     return out
 
-def macd(c):
+def histograma_macd(c):
     e12, e26 = ema(c, 12), ema(c, 26)
-    return [None] * 25 + [a - b for a, b in zip(e12[25:], e26[25:])]
+    linea = [a - b for a, b in zip(e12[25:], e26[25:])]
+    senal = ema(linea, 9)
+    h = [None] * len(c)
+    for i, (m, s) in enumerate(zip(linea, senal), 25):
+        if s is not None: h[i] = m - s
+    return h
 
-def scan1(m, lo):
-    """Valle = tramo continuo con MACD < 0. Hoy: MACD < 0 y subiendo. Divergencia alcista:
-    el valle anterior tiene un MACD mínimo MÁS BAJO que el actual, pero un precio mínimo MÁS ALTO."""
-    if len(m) < 80 or m[-1] is None or m[-2] is None: return None
-    if not (m[-1] < 0 and m[-1] > m[-2]): return None
-    n = len(m)
-    i = n - 1
-    while i >= 0 and m[i] is not None and m[i] < 0: i -= 1       # i = último día fuera del valle actual
-    while i >= 0 and m[i] is not None and m[i] >= 0: i -= 1      # saltar la onda positiva
-    if i < 0 or m[i] is None: return None
-    j = i
-    while j >= 0 and m[j] is not None and m[j] < 0: j -= 1       # valle anterior = j+1 .. i
-    a = n - 1
-    while m[a - 1] is not None and m[a - 1] < 0: a -= 1          # valle actual = a .. n-1
-    mp, mc = min(m[j + 1:i + 1]), min(m[a:])
-    lp, lc = min(lo[j + 1:i + 1]), min(lo[a:])
-    return (mp, mc, lp, lc) if mp < mc and lp > lc else None
+def scan1(h, lo, fechas):
+    """Busca el giro alcista en la onda negativa actual y lo compara con la anterior."""
+    if len(h) < 80 or any(x is None for x in h[-3:]): return None
+    d = len(h) - 1
+    # El giro debe seguir dentro de la onda negativa, y ayer debe ser un mínimo local.
+    if not (h[d] < 0 and h[d - 1] < 0 and h[d] > h[d - 1] and h[d - 1] < h[d - 2]): return None
 
-def scan2(m, hi, lo, f):
-    """2 días seguidos con el MACD bajando; hoy (1 a 4 días después) el máximo < mínimo de esos 2 días."""
-    hoy = len(m) - 1
-    for d2 in range(hoy - 4, hoy):
-        d1 = d2 - 1
-        if d1 < 1 or m[d1 - 1] is None: continue
-        if not (m[d1] < m[d1 - 1] and m[d2] < m[d1]): continue
-        piso = min(lo[d1], lo[d2])
-        if hi[hoy] < piso and all(hi[k] >= piso for k in range(d2 + 1, hoy)):
-            return f[d1], f[d2], piso, hi[hoy]
-    return None
+    ondas, inicio, signo = [], None, 0
+    for i, valor in enumerate(h):
+        s = 0 if valor is None or valor == 0 else (1 if valor > 0 else -1)
+        if s != signo:
+            if signo: ondas.append((signo, inicio, i - 1))
+            inicio, signo = (i, s) if s else (None, 0)
+    if signo: ondas.append((signo, inicio, len(h) - 1))
+    actual_i = next((i for i in range(len(ondas) - 1, -1, -1)
+                     if ondas[i][0] == -1 and ondas[i][1] <= d <= ondas[i][2]), None)
+    if actual_i is None: return None
+    prev_i = next((i for i in range(actual_i - 1, -1, -1) if ondas[i][0] == -1), None)
+    if prev_i is None or sum(1 for w in ondas[prev_i + 1:actual_i] if w[0] == 1) != 1: return None
 
-def procesar(arg):
-    sym, h1, h2 = arg
+    _, prev_a, prev_b = ondas[prev_i]
+    _, cur_a, cur_b = ondas[actual_i]
+    minimo_hist_anterior = min(h[prev_a:prev_b + 1])
+    minimo_precio_anterior = min(lo[prev_a:prev_b + 1])
+    minimo_precio_actual = min(lo[cur_a:cur_b + 1])
+    if not (h[d] > minimo_hist_anterior and minimo_precio_actual < minimo_precio_anterior): return None
+    return {"fecha": fechas[d], "hist": h[d], "hist_min_anterior": minimo_hist_anterior,
+            "precio_min_actual": minimo_precio_actual, "precio_min_anterior": minimo_precio_anterior,
+            "onda_actual": fechas[cur_a], "onda_anterior": fechas[prev_a]}
+
+def procesar(sym):
     d = datos(sym)
     if not d or len(d["c"]) < 90: return ("__SIN_DATOS__", sym)
-    m = macd(d["c"])
-    r1 = scan1(m, d["l"]) if h1 else None
-    r2 = scan2(m, d["h"], d["l"], d["f"]) if h2 else None
-    if not (r1 or r2): return None
-    return sym, d["meta"].get("shortName") or sym, d["c"][-1], d["meta"].get("currency", ""), r1, r2
+    h = histograma_macd(d["c"])
+    r = scan1(h, d["l"], d["f"])
+    if not r: return None
+    return sym, d["meta"].get("shortName") or sym, d["c"][-1], d["meta"].get("currency", ""), r
 
 # ---------- salida ----------
 def telegram(texto):
@@ -162,34 +163,25 @@ def main():
     hoy = ahora.date().isoformat()
     listas = api("GET", "/lists") if WORKER else {}
     favs = sorted({s for n, v in listas.items() if not LISTA_BUSQUEDA.fullmatch(n) for s in v})
-    h1 = "--favoritas" not in sys.argv
-    uni = set()
-    if h1:
-        idx, scr, extra = universo_indices(), universo_screener(), universo_extra()
-        print(f"S&P500+Nasdaq100: {len(idx)} · Madrid+XETRA: {len(scr)} · extra: {len(extra)}", flush=True)
-        uni = idx | scr | extra
-    tareas = [(s, s in uni, s in favs) for s in sorted(uni | set(favs))]
-    print(f"{len(tareas)} valores ({len(favs)} favoritos)", flush=True)
-    res1, res2, sin_datos = [], [], []
+    idx, scr, extra = universo_indices(), universo_screener(), universo_extra()
+    uni = idx | scr | extra | set(favs)
+    print(f"S&P500+Nasdaq100: {len(idx)} · Madrid+XETRA+BME Growth: {len(scr)} · extra: {len(extra)} · favoritos añadidos: {len(favs)}", flush=True)
+    tareas = sorted(uni)
+    print(f"{len(tareas)} valores", flush=True)
+    resultados, sin_datos = [], []
     with ThreadPoolExecutor(MAX_WORKERS) as ex:
         for i, r in enumerate(ex.map(procesar, tareas), 1):
             if i % 500 == 0: print(f"{i}/{len(tareas)}", flush=True)
             if not r: continue
             if r[0] == "__SIN_DATOS__": sin_datos.append(r[1]); continue
-            if r[4]: res1.append(r)
-            if r[5]: res2.append(r)
+            resultados.append(r)
 
     de = [x[0] for x in tareas if x[0].endswith(".DE")]; de_mal = [x for x in sin_datos if x.endswith(".DE")]
     print(f"Sin datos: {len(sin_datos)} valores. Xetra (.DE): {len(de) - len(de_mal)} con datos de {len(de)}.", flush=True)
     if de_mal: print("Xetra sin datos (puedes quitarlos de universo_extra.txt):", " ".join(de_mal[:60]), flush=True)
-    if h1:
-        txt = f"Compra - {hoy} (divergencia alcista en el MACD)\n" + ("\n".join(
-            f"{r[0]} – {r[1]} · {r[2]:.2f} {r[3]} · mín. precio {r[4][2]:.2f} → {r[4][3]:.2f}" for r in res1)
-            if res1 else "Sin resultados hoy.")
-        telegram(txt)
-    txt = f"Venta - {hoy} (rotura bajista en tus favoritos)\n" + ("\n".join(
-        f"{r[0]} – {r[1]}: MACD bajó el {r[5][0]} y el {r[5][1]}; mínimo {r[5][2]:.2f}, hoy máximo {r[5][3]:.2f}"
-        for r in res2) if res2 else "Sin resultados hoy.")
+    txt = f"Compra - {hoy} (giro del histograma MACD en onda negativa)\n" + ("\n".join(
+        f"{r[0]} – {r[1]} · {r[2]:.2f} {r[3]} · histograma {r[4]['hist']:.4f} > mínimo anterior {r[4]['hist_min_anterior']:.4f} · mínimo precio onda actual {r[4]['precio_min_actual']:.2f} < anterior {r[4]['precio_min_anterior']:.2f} · onda actual desde {r[4]['onda_actual']}"
+        for r in resultados) if resultados else "Sin resultados hoy.")
     telegram(txt)
 
     if WORKER:
@@ -197,8 +189,7 @@ def main():
         corte = (ahora.date() - timedelta(days=14)).isoformat()
         for n in list(listas):                              # borrar listas de búsqueda con más de 14 días
             if LISTA_BUSQUEDA.fullmatch(n) and n[-10:] < corte: del listas[n]
-        if h1 and res1: listas[f"Compra - {hoy}"] = [r[0] for r in res1]
-        if res2: listas[f"Venta - {hoy}"] = [r[0] for r in res2]
+        if resultados: listas[f"Compra - {hoy}"] = [r[0] for r in resultados]
         api("PUT", "/lists", json=listas)
 
 if __name__ == "__main__":
