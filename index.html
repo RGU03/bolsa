@@ -505,8 +505,9 @@ function construirMarcas(){
     const porVela = new Map(), off = (eventosAct && eventosAct.off) || 0;
     for(const h of r.historial || []){ if(!h.publicado) continue;
       const dia = Math.floor((h.publicado + off) / 86400) * 86400;
-      if(dia < dias[0] || dia > dias[dias.length-1] + paso()) continue;
-      const i = diaALogico(dia); porVela.set(i, {tipo:"trimestre", i, h, col:colorTrimestre(h)}); }
+      const diaEnDias = dia / 86400;
+      if(diaEnDias < dias[0] || diaEnDias > dias[dias.length-1] + paso()) continue;
+      const i = indiceFin(dia); if(i >= 0) porVela.set(i, {tipo:"trimestre", i, h, col:colorTrimestre(h)}); }
     marcasData = [...porVela.values()];
     const p = r.proximo;
     if(p && p.fechas && p.fechas.length) marcasData.push({tipo:"proximo", dia:Math.floor((p.fechas[0] + ((eventosAct && eventosAct.off) || 0)) / 86400) * 86400, p, col:AMARILLO}); }
