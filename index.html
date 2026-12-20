@@ -184,7 +184,7 @@ details.crudo{margin-top:12px;color:var(--muted);font-size:11.5px}details.crudo 
       <label class="tg"><input type="checkbox" id="showMacd" checked><span><i style="--c:#2f5bd2"></i>MACD</span></label>
       <label class="tg"><input type="checkbox" id="showVol" checked><span><i style="--c:#1f7a5a"></i>Volumen</span></label>
       <label class="tg"><input type="checkbox" id="showEv" checked><span><i style="--c:#7c3aed"></i>Marcas de resultados</span></label>
-      <p class="hint leg"><i style="background:#1f7a5a"></i>Resultados mejores que lo estimado<br><i style="background:#b5412f"></i>Resultados peores<br><i style="background:#eab308"></i>Mixtos, o próximos resultados<br><i style="background:#7c3aed"></i>Último día de cotización</p>
+      <p class="hint leg"><i style="background:#1f7a5a"></i>Ingresos y BPA mejores que lo estimado<br><i style="background:#b5412f"></i>Ingresos y BPA peores<br><i style="background:#eab308"></i>Mixtos, iguales o datos incompletos<br><i style="background:#7c3aed"></i>Último día de cotización</p>
     </div>
   </aside>
 </div>
@@ -481,11 +481,12 @@ new ResizeObserver(() => leyenda(ultimoT)).observe($("main"));
 // ---------- Marcas: resultados trimestrales, próximos resultados y último día de cotización ----------
 const VERDE = "#1f7a5a", ROJO = "#b5412f", AMARILLO = "#eab308", MORADO = "#7c3aed";
 let eventosAct = null, resumenAct = null, marcasData = []; const cacheEv = {}, cacheRes = {}, cacheFund = {};
-function colorTrimestre(h){   // todo mejor que lo estimado = verde; todo peor = rojo; cualquier otro caso = amarillo
-  const cmp = (a, e) => a != null && e != null ? Math.sign(a - e) : null;
-  const v = [cmp(h.epsReal, h.epsEstimado), cmp(h.ingresoReal, h.ingresoEstimado)].filter(x => x !== null);
-  if(!v.length) return AMARILLO;
-  return v.every(x => x > 0) ? VERDE : v.every(x => x < 0) ? ROJO : AMARILLO; }
+function colorTrimestre(h){   // ambos indicadores deben superar/quedar por debajo de sus estimaciones
+  const vals = [h.ingresoReal, h.ingresoEstimado, h.epsReal, h.epsEstimado];
+  if(vals.some(x => x == null)) return AMARILLO;
+  if(h.ingresoReal > h.ingresoEstimado && h.epsReal > h.epsEstimado) return VERDE;
+  if(h.ingresoReal < h.ingresoEstimado && h.epsReal < h.epsEstimado) return ROJO;
+  return AMARILLO; }
 function indiceFin(dia){   // vela del último día de cotización hasta esa fecha (fin de trimestre)
   const b = barras, n = b.length; if(!n) return -1;
   const cfg = INTERVALOS[$("intervalo").value];
@@ -501,9 +502,11 @@ function indiceFin(dia){   // vela del último día de cotización hasta esa fec
 function construirMarcas(){
   marcasData = []; const r = resumenAct;
   if(r && barras.length){
-    const porVela = new Map();
-    for(const h of r.historial || []){ if(h.epsReal == null || !h.finTrimestre) continue;
-      const i = indiceFin(Date.parse(h.finTrimestre + "T00:00:00Z") / 1000); if(i >= 0) porVela.set(i, {tipo:"trimestre", i, h, col:colorTrimestre(h)}); }
+    const porVela = new Map(), off = (eventosAct && eventosAct.off) || 0;
+    for(const h of r.historial || []){ if(!h.publicado) continue;
+      const dia = Math.floor((h.publicado + off) / 86400) * 86400;
+      if(dia < dias[0] || dia > dias[dias.length-1] + paso()) continue;
+      const i = diaALogico(dia); porVela.set(i, {tipo:"trimestre", i, h, col:colorTrimestre(h)}); }
     marcasData = [...porVela.values()];
     const p = r.proximo;
     if(p && p.fechas && p.fechas.length) marcasData.push({tipo:"proximo", dia:Math.floor((p.fechas[0] + ((eventosAct && eventosAct.off) || 0)) / 86400) * 86400, p, col:AMARILLO}); }
@@ -594,7 +597,7 @@ function abrirTrimestre(h){
   kv(g, "Periodo de los resultados", trimestreTxt(h.finTrimestre));
   kv(g, "Fecha de publicación", h.publicado ? fechaDia(h.publicado + offAct()) : "No disponible");
   if(h.origen) kv(g, "Fuente de los datos", h.origen);
-  kv(g, "Resultado", col === VERDE ? "Mejor de lo estimado" : col === ROJO ? "Peor de lo estimado" : "Mixto o igual a lo estimado", col === VERDE ? "bueno" : col === ROJO ? "malo" : ""); c.append(g);
+  kv(g, "Resultado", col === VERDE ? "Ingresos y BPA mejores que lo estimado" : col === ROJO ? "Ingresos y BPA peores que lo estimado" : "Mixto, igual o faltan datos", col === VERDE ? "bueno" : col === ROJO ? "malo" : ""); c.append(g);
   bloque(c, "Beneficios (BPA)", h.epsEstimado, h.epsReal, v => v == null ? "No disponible" : num2(v) + (cur ? " " + cur : ""));
   const ing = el("div"); c.append(ing);
   const pintar = real => { ing.innerHTML = ""; bloque(ing, "Ingresos", h.ingresoEstimado, real, v => abrevD(v, cur)); };
