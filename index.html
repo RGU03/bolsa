@@ -697,7 +697,7 @@ const FILAS = [["Ingresos totales", "¿Está creciendo el negocio?", "#2f5bd2"],
   ["Free cash flow", "¿Convierte sus beneficios en dinero real?", "#1f7a5a"], ["CapEx", "¿Cuánto gasta en nuevas inversiones del negocio?", "#c9892b"],
   ["FCF - CapEx", "¿Le queda algo de lo ganado?", "#7a3fa0"]];
 function periodoDatos(cont, f, tipo){
-  cont.innerHTML = ""; const d = f[tipo] || {}, N = tipo === "annual" ? 5 : 20, cur = f.currency || "";
+  cont.innerHTML = ""; const d = f[tipo] || {}, N = tipo === "annual" ? 5 : 6, cur = f.currency || "";
   const set = new Set(); ["revenue", "ebitda", "ocf", "capex"].forEach(k => (d[k] || []).forEach(x => set.add(x.d)));
   const ps = [...set].sort().slice(-N);
   if(!ps.length){ cont.append(el("p", "hint", "No hay estos datos para este valor.")); return; }
@@ -710,7 +710,7 @@ function periodoDatos(cont, f, tipo){
   const t = el("table", "tb"), cab = el("tr"); cab.append(el("th", "", cur ? `(${cur})` : ""), ...etq.map(e => el("th", "", e))); t.append(cab);
   FILAS.forEach(([n, pista], i) => { const tr = el("tr"), td = el("td"); td.append(el("b", "", n), el("br"), el("small", "hint", pista)); tr.append(td, ...ps.map(p => { const calc = i === 1 && (f.calculados?.[tipo] || []).find(x => x.d === p); const celda = el("td", "", abrevD(fns[i](p)) + (calc ? "*" : "")); if(calc) celda.title = "Calculado con datos de Yahoo: " + calc.formula; return celda; })); t.append(tr); });
   const tw = el("div", "tabla"); tw.append(t); cont.append(tw);
-  cont.append(el("p", "hint", `${ps.length} ${tipo === "annual" ? "años" : "trimestres"} disponibles (se piden ${N}).` + (f.fuentes && f.fuentes.length ? ` Fuente: ${f.fuentes.join(" + ")}.` : "") + ((f.calculados?.[tipo] || []).length ? " * EBITDA calculado con partidas de Yahoo; pasa el cursor sobre el valor para ver la fórmula. En entidades financieras puede no ser comparable con EBITDA industrial." : "") + " CapEx se muestra como gasto (en positivo)."));
+  cont.append(el("p", "hint", `${ps.length} ${tipo === "annual" ? "años" : "trimestres"} mostrados (máximo ${N}).` + (f.fuentes && f.fuentes.length ? ` Fuente: ${f.fuentes.join(" + ")}.` : "") + ((f.calculados?.[tipo] || []).length ? " * EBITDA calculado con partidas de Yahoo; pasa el cursor sobre el valor para ver la fórmula. En entidades financieras puede no ser comparable con EBITDA industrial." : "") + " CapEx se muestra como gasto (en positivo)."));
   cont.append(grafico(etq, FILAS.slice(2).map(([n, , col], i) => ({n, col, v: ps.map(fns[i + 2])})), cur)); }
 async function abrirDatos(){
   const c = ventana(`Datos de la empresa · ${nombreAct || sym}`, 720); c.append(el("p", "hint", "Cargando datos de la empresa…"));
