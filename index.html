@@ -171,7 +171,7 @@ details.crudo{margin-top:12px;color:var(--muted);font-size:11.5px}details.crudo 
         <button data-tool="medir" aria-pressed="false" title="2 clics: cuánto sube o baja en el periodo"><svg width="20" height="20" viewBox="0 0 30 30" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="5" y="8" width="20" height="14" rx="1.5" stroke-opacity=".5"/><path d="M9 19 21 11"/><path d="M21 11h-4.5M21 11v4.5"/></svg><span>Medir % variación</span></button>
       </div>
       <button id="deshacer" disabled title="Deshacer la última acción (Ctrl + Z)">↶ Deshacer</button>
-      <button id="centrarDibujo" disabled title="Centrar el dibujo y mostrar 200 velas completas">Centrar</button>
+      <button id="centrarGrafica" disabled title="Centrar las últimas 200 velas completas de esta acción">Centrar</button>
       <button id="borrarSel" class="peligro" disabled>Borrar seleccionado</button>
       <button id="borrarTodo" class="peligro">Borrar todos</button>
       <p class="hint" id="ayuda"></p>
@@ -431,32 +431,23 @@ function golpe(x, y){   // dibujo más cercano al clic (o -1)
 function botones(){
   document.querySelectorAll("[data-tool]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.tool === tool)));
   $("borrarSel").disabled = sel < 0;
-  $("centrarDibujo").disabled = sel < 0;
+  $("centrarGrafica").disabled = !barras.length;
   $("deshacer").disabled = !historial.length && !(tool && pts.length);
   $("ayuda").textContent = tool ? AYUDA[tool] : ""; }
 document.querySelectorAll("[data-tool]").forEach(b => b.addEventListener("click", () => {
   tool = tool === b.dataset.tool ? null : b.dataset.tool; pts = []; hover = null; sel = -1; botones(); redibujar(); }));
 $("borrarSel").addEventListener("click", borrarSel);
-$("centrarDibujo").addEventListener("click", centrarDibujo);
+$("centrarGrafica").addEventListener("click", centrarGrafica);
 $("borrarTodo").addEventListener("click", () => { if(items.length && confirm("¿Borrar todos los dibujos de este valor?")){ recordar(); items = []; sel = -1; botones(); redibujar(); guardarDibujos(); } });
 function borrarSel(){ if(sel < 0) return; recordar(); items.splice(sel,1); sel = -1; botones(); redibujar(); guardarDibujos(); }
-function centrarDibujo(){
-  const it = items[sel]; if(!it || !barras.length) return;
-  const xs = it.p.map(logicoAncla), xmin = Math.min(...xs), xmax = Math.max(...xs), centro = (xmin+xmax)/2;
-  const ancho = Math.max(200, xmax-xmin+12), desde = centro-ancho/2, hasta = centro+ancho/2;
-  chart.timeScale().setVisibleLogicalRange({from:desde-0.5,to:hasta-0.5});
-
-  const precios = it.p.map(p => p.p).filter(p => Number.isFinite(p) && p > 0);
-  if(it.tipo === "canal" && it.p.length >= 3){
-    const [a,b,c] = it.p, den = b.d-a.d, base = den ? precioNivel(a.p,b.p,(c.d-a.d)/den) : a.p;
-    if(base > 0){ const ratio=c.p/base; precios.push(a.p*ratio,b.p*ratio); }
-  }
-  if(it.tipo === "fibonacci" && it.p.length >= 2){ const [a,b] = it.p; FIB.forEach(([lv]) => precios.push(precioNivel(b.p,a.p,lv))); }
-  const ini = Math.max(0,Math.floor(desde)), fin = Math.min(barras.length-1,Math.ceil(hasta));
-  for(let i=ini;i<=fin;i++) if(barras[i].low > 0 && barras[i].high > 0) precios.push(barras[i].low,barras[i].high);
-  const validos = precios.filter(p => Number.isFinite(p) && p > 0);
-  if(validos.length){
-    const minimo = Math.min(...validos), maximo = Math.max(...validos), factor = minimo < maximo ? Math.pow(maximo/minimo,0.07) : 1.08;
+function centrarGrafica(){
+  const fin = barras.length-1; if(fin < 0) return;
+  const ini = Math.max(0,fin-199), ultimas = barras.slice(ini,fin+1);
+  chart.timeScale().setVisibleLogicalRange({from:ini-0.5,to:fin+0.5});
+  const minimo = Math.min(...ultimas.map(b => b.low).filter(p => p > 0));
+  const maximo = Math.max(...ultimas.map(b => b.high).filter(p => p > 0));
+  if(Number.isFinite(minimo) && Number.isFinite(maximo)){
+    const factor = minimo < maximo ? Math.pow(maximo/minimo,0.07) : 1.08;
     candles.priceScale().setAutoScale(false);
     candles.priceScale().setVisibleRange({from:minimo/factor,to:maximo*factor});
   }
@@ -829,6 +820,7 @@ function info(meta, b){ nombreAct = meta.longName || meta.shortName || sym; $("m
 let sym = null, simboloDib = null;
 async function load(s){
   sym = s.trim().toUpperCase(); if(!sym) return;
+  $("centrarGrafica").disabled = true;
   $("msg").textContent = "Cargando " + sym + "…";
   try{
     const cfg = INTERVALOS[$("intervalo").value], intradia = /^\d+m$/.test(cfg.i);
@@ -851,7 +843,7 @@ async function load(s){
     candles.priceScale().setAutoScale(true);
     candles.setData(bars);
     volS.setData(bars.map(b => ({time:b.time, value:b.volume, color:b.close >= b.open ? "#1f7a5a66" : "#b5412f66"})));
-    barras = bars; idxTiempo = new Map(bars.map((b,i) => [b.time, i])); intradiaActual = intradia;
+    barras = bars; $("centrarGrafica").disabled = false; idxTiempo = new Map(bars.map((b,i) => [b.time, i])); intradiaActual = intradia;
     for (const n of [20,50,100,200]) smaS[n].setData(sma(bars,n));
     datosMacd = macd(bars); ponerMacd();
     mapM = new Map(datosMacd.M.map(x => [x.time, x.value])); mapS = new Map(datosMacd.S.map(x => [x.time, x.value])); mapH = new Map(datosMacd.H.map(x => [x.time, x]));
