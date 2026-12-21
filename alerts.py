@@ -7,7 +7,7 @@ import requests
 
 MADRID = ZoneInfo("Europe/Madrid")
 MAX_WORKERS = int(os.environ.get("MAX_WORKERS", 6))
-LISTA_BUSQUEDA = re.compile(r"(Compra|Venta) - \d{4}-\d{2}-\d{2}")
+LISTA_BUSQUEDA = re.compile(r"(Buy|Compra|Venta) - \d{4}-\d{2}-\d{2}")
 WORKER = os.environ.get("WORKER_URL", "").strip().rstrip("/")
 if WORKER and not WORKER.startswith("http"): WORKER = "https://" + WORKER
 KEY = os.environ.get("APP_KEY", "").strip()
@@ -179,7 +179,7 @@ def main():
     de = [x[0] for x in tareas if x[0].endswith(".DE")]; de_mal = [x for x in sin_datos if x.endswith(".DE")]
     print(f"Sin datos: {len(sin_datos)} valores. Xetra (.DE): {len(de) - len(de_mal)} con datos de {len(de)}.", flush=True)
     if de_mal: print("Xetra sin datos (puedes quitarlos de universo_extra.txt):", " ".join(de_mal[:60]), flush=True)
-    txt = f"Compra - {hoy} (giro del histograma MACD en onda negativa)\n" + ("\n".join(
+    txt = f"Buy - {hoy} (giro del histograma MACD en onda negativa)\n" + ("\n".join(
         f"{r[0]} – {r[1]} · {r[2]:.2f} {r[3]} · histograma {r[4]['hist']:.4f} > mínimo anterior {r[4]['hist_min_anterior']:.4f} · mínimo precio onda actual {r[4]['precio_min_actual']:.2f} < anterior {r[4]['precio_min_anterior']:.2f} · onda actual desde {r[4]['onda_actual']}"
         for r in resultados) if resultados else "Sin resultados hoy.")
     telegram(txt)
@@ -191,7 +191,7 @@ def main():
             if LISTA_BUSQUEDA.fullmatch(n) and n[-10:] < corte: del listas[n]
         # Guardar también una lista vacía: distingue una búsqueda terminada sin señales
         # de una búsqueda que todavía no ha acabado o que falló.
-        listas[f"Compra - {hoy}"] = [r[0] for r in resultados]
+        listas[f"Buy - {hoy}"] = [r[0] for r in resultados]
         api("PUT", "/lists", json=listas)
 
 if __name__ == "__main__":

@@ -210,7 +210,7 @@ function agrupar(bars, n){   // junta n velas de 1 hora de cada sesión (para la
 const chart = L.createChart($("main"), {autoSize:true, crosshair:{mode:L.CrosshairMode.Normal},
   layout:{background:{color:dark?"#1c2530":"#ffffff"},textColor:dark?"#e6edf3":"#1b2a3a",fontFamily:"Inter, system-ui, sans-serif"},
   grid:{vertLines:{color:dark?"#2a3743":"#edf1f5"},horzLines:{color:dark?"#2a3743":"#edf1f5"}},
-  rightPriceScale:{borderColor:dark?"#33424f":"#cfd8e0"},timeScale:{borderColor:dark?"#33424f":"#cfd8e0"}});
+  rightPriceScale:{borderColor:dark?"#33424f":"#cfd8e0",mode:L.PriceScaleMode.Logarithmic},timeScale:{borderColor:dark?"#33424f":"#cfd8e0"}});
 const candles = chart.addSeries(L.CandlestickSeries, {upColor:"#1f7a5a",downColor:"#b5412f",borderVisible:false,wickUpColor:"#1f7a5a",wickDownColor:"#b5412f"});
 // Volumen: barras en la parte baja del panel de precios (escala propia)
 candles.priceScale().applyOptions({scaleMargins:{top:0.1, bottom:0.1}});   // las velas ocupan el 80% de la altura, centradas
@@ -267,7 +267,30 @@ function diaALogico(d){ const n = dias.length; if(!n) return 0;
   if(d >= dias[n-1]) return (n-1) + (d-dias[n-1])/paso();
   let a = 0, b = n-1; while(b-a > 1){ const m = (a+b)>>1; if(dias[m] <= d) a = m; else b = m; }
   return a + (d-dias[a])/(dias[b]-dias[a]); }
-const aXY = pt => { const x = chart.timeScale().logicalToCoordinate(diaALogico(pt.d)), y = candles.priceToCoordinate(pt.p);
+function inicioSemana(d){ const q = new Date(Math.floor(d)*86400e3); return Math.floor(d)-((q.getUTCDay()+6)%7); }
+function claveTiempo(d, tf){ const q = new Date(Math.floor(d)*86400e3), dia = Math.floor(d);
+  if(tf === "1mo") return q.getUTCFullYear()*12+q.getUTCMonth();
+  if(tf === "1wk") return inicioSemana(d);
+  return dia; }
+function logicoAncla(pt){
+  const tf = pt.tf || "1d", actual = $("intervalo").value, dia = pt.d;
+  if(!barras.length || tf === actual) return diaALogico(dia);
+  const agrupado = actual === "1wk" || actual === "1mo";
+  if(agrupado){ const objetivo = claveTiempo(dia, actual); let i = barras.findIndex(b => claveTiempo(b.time/86400, actual) === objetivo);
+    if(i < 0) return diaALogico(dia);
+    if(tf === "1d" || /^\d+m$/.test(tf) || tf === "1h" || tf === "4h"){
+      const inicio = actual === "1wk" ? objetivo : Math.floor(new Date(Math.floor(dia)*86400e3).setUTCDate(1)/86400e3);
+      const dur = actual === "1wk" ? 7 : new Date(Date.UTC(new Date(Math.floor(dia)*86400e3).getUTCFullYear(),new Date(Math.floor(dia)*86400e3).getUTCMonth()+1,0)).getUTCDate();
+      return i + Math.max(0, Math.min(0.98, (dia-inicio)/dur)); }
+    return i;
+  }
+  const objetivo = claveTiempo(dia, tf === "1mo" || tf === "1wk" ? tf : "1d");
+  let encontrados = [];
+  for(let i=0;i<barras.length;i++) if(claveTiempo(barras[i].time/86400, tf === "1mo" || tf === "1wk" ? tf : "1d") === objetivo) encontrados.push(i);
+  if(encontrados.length) return tf === "1d" && !/^\d+m$/.test(actual) && actual !== "1h" && actual !== "4h" ? encontrados[0] : encontrados[encontrados.length-1];
+  return diaALogico(dia);
+}
+const aXY = pt => { const x = chart.timeScale().logicalToCoordinate(logicoAncla(pt)), y = candles.priceToCoordinate(pt.p);
   return (x == null || y == null) ? null : {x, y}; };
 
 // ---------- Herramientas de dibujo ----------
@@ -315,7 +338,7 @@ function formas(it, W){          // segmentos y rellenos de un dibujo, en píxel
     fills.push({rect:[x0, y0, x1-x0, y1-y0], alpha:.12, col});
     segs.push({a:{x:x0,y:y0}, b:{x:x1,y:y0}, col, w:1}, {a:{x:x1,y:y0}, b:{x:x1,y:y1}, col, w:1},
               {a:{x:x1,y:y1}, b:{x:x0,y:y1}, col, w:1}, {a:{x:x0,y:y1}, b:{x:x0,y:y0}, col, w:1}, {a:P[0], b:P[1], col, w:2});
-    const pct = (b.p-a.p)/a.p*100, dif = b.p-a.p, dias = Math.abs(b.d-a.d), velas = Math.round(Math.abs(diaALogico(b.d)-diaALogico(a.d)));
+    const pct = (b.p-a.p)/a.p*100, dif = b.p-a.p, dias = Math.abs(b.d-a.d), velas = Math.round(Math.abs(logicoAncla(b)-logicoAncla(a)));
     const dur = dias >= 1 ? `${Math.round(dias)} d` : dias*24 >= 1 ? `${(dias*24).toFixed(1).replace(".",",")} h` : `${Math.round(dias*1440)} min`;
     etiquetas.push({x:(x0+x1)/2, y:sube ? y0 : y1, arriba:sube, col,
       lineas:[`${pct >= 0 ? "+" : ""}${pct.toFixed(2)}%   (${dif >= 0 ? "+" : ""}${dif.toFixed(Math.abs(dif) < 1 ? 4 : 2)})`, `${velas} velas · ${dur}`]});
@@ -388,7 +411,7 @@ document.addEventListener("keydown", e => {
 function puntoDe(param){   // clic/ratón -> {d: día, p: precio}, solo en el panel de precios
   if(!param.point || (param.paneIndex !== undefined && param.paneIndex !== 0) || !dias.length) return null;
   const l = chart.timeScale().coordinateToLogical(param.point.x), pr = candles.coordinateToPrice(param.point.y);
-  return (l == null || pr == null) ? null : {d: logicoADia(l), p: pr}; }
+  return (l == null || pr == null) ? null : {d: logicoADia(l), p: pr, tf: $("intervalo").value}; }
 chart.subscribeClick(param => {
   if(ignorarClic) return;
   if(!tool && param.point && (param.paneIndex === undefined || param.paneIndex === 0)){ const m = marcaEn(param.point.x, param.point.y); if(m){ sel = -1; botones(); redibujar(); abrirMarca(m); return; } }
@@ -409,7 +432,7 @@ $("deshacer").addEventListener("click", deshacer);
 
 // ---------- Editar dibujos arrastrando ----------
 const pxAPunto = (x,y) => { const l = chart.timeScale().coordinateToLogical(x), pr = candles.coordinateToPrice(y);
-  return (l == null || pr == null) ? null : {d: logicoADia(l), p: pr}; };
+  return (l == null || pr == null) ? null : {d: logicoADia(l), p: pr, tf: $("intervalo").value}; };
 const posRaton = e => { const r = $("main").getBoundingClientRect(); return {x: e.clientX - r.left, y: e.clientY - r.top}; };
 function empezar(modo, idx, k, x, y){
   const orig = items[idx].p.map(aXY); if(orig.some(q => !q)) return false;
@@ -676,10 +699,9 @@ function abrirDividendo(m){
 }
 
 function dividendos(){ const ev = eventosAct; if(!ev || !ev.dividends) return null;
-  const hace1 = Date.now()/1000 - 365*86400, porAnio = {};
-  ev.dividends.forEach(d => { const y = new Date(d.t*1000).getUTCFullYear(); porAnio[y] = (porAnio[y] || 0) + d.v; });
-  const ttm = ev.dividends.filter(d => d.t >= hace1).reduce((a, d) => a + d.v, 0);
-  return {ttm, porAnio, rend: ev.price ? ttm / ev.price * 100 : null}; }
+  const off = ev.off || 0, porAnio = {}, anyo = new Date(Date.now()+off*1000).getUTCFullYear();
+  ev.dividends.forEach(d => { const y = new Date((d.t+off)*1000).getUTCFullYear(); if(y >= anyo-1 && y <= anyo) porAnio[y] = (porAnio[y] || 0) + d.v; });
+  return {porAnio, anyo, cierres:ev.cierresAnuales || {}, precio:ev.price}; }
 function grafico(etq, series, cur){
   const W = 600, H = 230, pl = 62, pr = 8, pt = 12, pb = 26, vals = series.flatMap(s => s.v).filter(v => v != null);
   if(!vals.length) return el("p", "hint", "Sin datos para el gráfico.");
@@ -717,10 +739,10 @@ async function abrirDatos(){
   const f = await obtenerFund(), cur = monedaAct() || f.currency || "", off = offAct();
   c.innerHTML = ""; c.append(el("h4", "", "Dividendo")); const dv = dividendos(), g = el("div", "kv");
   if(!dv) kv(g, "Rentabilidad por dividendo", "No disponible");
-  else if(!Object.keys(dv.porAnio).length) kv(g, "Rentabilidad por dividendo", "0 % (no paga dividendo, según Yahoo)");
-  else { kv(g, "Rentabilidad por dividendo", dv.rend != null ? dv.rend.toFixed(2).replace(".", ",") + " %" : "No disponible");
-    kv(g, "Dividendo anual (últimos 12 meses, por acción)", num2(dv.ttm) + (cur ? " " + cur : ""));
-    const anyo = new Date().getUTCFullYear(); Object.keys(dv.porAnio).map(Number).sort().slice(-6).forEach(a => kv(g, a === anyo ? `${a} (en curso)` : String(a), num2(dv.porAnio[a]) + (cur ? " " + cur : ""))); }
+  else { [dv.anyo-1,dv.anyo].forEach(a => { const monto = dv.porAnio[a] || 0, base = a === dv.anyo ? dv.precio : dv.cierres[a], pct = base > 0 ? monto/base*100 : null;
+      kv(g, `Dividendo por acción ${a}${a === dv.anyo ? " (en curso)" : ""}`, num2(monto) + (cur ? " " + cur : ""));
+      kv(g, `Rentabilidad anual ${a}`, pct == null ? "No disponible" : pct.toFixed(2).replace(".", ",") + " %"); });
+    c.append(el("p", "hint", "El año actual suma los dividendos descontados hasta hoy; su porcentaje usa la cotización actual. El año anterior usa el cierre de ese año.")); }
   c.append(g);
   c.append(el("h4", "", "Resultados trimestrales")); const g2 = el("div", "kv"), r = resumenAct;
   const hr = r ? [...(r.historial || [])].reverse() : [], ult = hr.find(h => h.publicado) || hr.find(h => h.epsReal != null);
@@ -799,7 +821,7 @@ async function api(ruta, o = {}) {
   if (r.status === 401) { localStorage.removeItem("clave"); throw new Error("clave incorrecta"); }
   return r.json();
 }
-const GENERADA = /^(Compra|Venta) - \d{4}-\d{2}-\d{2}$/;   // listas creadas por las búsquedas automáticas
+const GENERADA = /^(Buy|Compra|Venta) - \d{4}-\d{2}-\d{2}$/;   // listas creadas por las búsquedas automáticas
 const MERCADOS = [
   {n:"Índices", v:[["^GSPC","S&P 500"],["^NDX","Nasdaq 100"],["^IBEX","IBEX 35"],["^GDAXI","DAX 40"],["^MDAXI","MDAX"],["^STOXX50E","Euro Stoxx 50"],["^FCHI","CAC 40"],["^FTSE","FTSE 100"],["^AEX","AEX"],["^SSMI","SMI"],["^DJI","Dow Jones"],["^IXIC","Nasdaq Composite"],["^RUT","Russell 2000"],["^N225","Nikkei 225"],["^HSI","Hang Seng"],["DX-Y.NYB","Índice dólar (DXY)"],["EURUSD=X","EUR / USD"]]},
   {n:"Cripto", v:[["BTC-USD","Bitcoin / USD"]]}];
@@ -870,7 +892,7 @@ $("scan").addEventListener("click", async () => { try{
   if(window.scanPoller) clearInterval(window.scanPoller);
   const inicio = Date.now(), partes = Object.fromEntries(new Intl.DateTimeFormat("en-CA", {timeZone:"Europe/Madrid", year:"numeric", month:"2-digit", day:"2-digit"}).formatToParts(new Date()).map(x => [x.type, x.value]));
   const fecha = `${partes.year}-${partes.month}-${partes.day}`;
-  const nombre = "Compra - " + fecha;
+  const nombre = "Buy - " + fecha;
   window.scanPoller = setInterval(async () => {
     try{
       const actualizadas = await api("/lists");
