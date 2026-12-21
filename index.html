@@ -272,6 +272,7 @@ function claveTiempo(d, tf){ const q = new Date(Math.floor(d)*86400e3), dia = Ma
   if(tf === "1mo") return q.getUTCFullYear()*12+q.getUTCMonth();
   if(tf === "1wk") return inicioSemana(d);
   return dia; }
+function precioNivel(a,b,fraccion){ return a > 0 && b > 0 ? a * Math.pow(b/a, fraccion) : a + (b-a)*fraccion; }
 function logicoAncla(pt){
   const tf = pt.tf || "1d", actual = $("intervalo").value, dia = pt.d;
   if(!barras.length || tf === actual) return diaALogico(dia);
@@ -317,19 +318,21 @@ function formas(it, W){          // segmentos y rellenos de un dibujo, en píxel
   if(t === "canal"){
     if(P.length === 2) segs.push({a:P[0], b:P[1]});
     if(P.length >= 3){
-      const [a,b,c] = it.p, den = b.d-a.d, base = den ? a.p+(b.p-a.p)*(c.d-a.d)/den : a.p, dp = c.p-base;
-      const q1 = aXY({d:a.d,p:a.p+dp}), q2 = aXY({d:b.d,p:b.p+dp});
+      const [a,b,c] = it.p, den = b.d-a.d, base = den ? precioNivel(a.p,b.p,(c.d-a.d)/den) : a.p, ratio = base > 0 ? c.p/base : null;
+      const q1p = ratio != null ? a.p*ratio : a.p+(c.p-base), q2p = ratio != null ? b.p*ratio : b.p+(c.p-base);
+      const q1 = aXY({...a,p:q1p}), q2 = aXY({...b,p:q2p});
       if(!q1 || !q2) return null;
       segs.push({a:P[0], b:P[1]}, {a:q1, b:q2}, {a:{x:(P[0].x+q1.x)/2,y:(P[0].y+q1.y)/2}, b:{x:(P[1].x+q2.x)/2,y:(P[1].y+q2.y)/2}, dash:true, w:1, hit:false});
       fills.push({poly:[P[0],P[1],q2,q1], alpha:.08, col:TRAZO}); }
   }
   if(t === "fibonacci" && P.length >= 2){
     const [a,b] = it.p, x0 = Math.min(P[0].x, P[1].x);
-    const ys = FIB.map(([lv]) => candles.priceToCoordinate(b.p+(a.p-b.p)*lv));
+    const niveles = FIB.map(([lv]) => precioNivel(b.p,a.p,lv));
+    const ys = niveles.map(precio => candles.priceToCoordinate(precio));
     if(ys.some(y => y == null)) return null;
     FIB.forEach(([lv,col],i) => {
       if(i > 0) fills.push({rect:[x0, Math.min(ys[i-1],ys[i]), W-x0, Math.abs(ys[i]-ys[i-1])], alpha:.07, col});
-      segs.push({a:{x:x0,y:ys[i]}, b:{x:W,y:ys[i]}, col, txt:`${lv} (${(b.p+(a.p-b.p)*lv).toFixed(2)})`, tx:x0+4, w:1.5}); });
+      segs.push({a:{x:x0,y:ys[i]}, b:{x:W,y:ys[i]}, col, txt:`${lv} (${niveles[i].toFixed(2)})`, tx:x0+4, w:1.5}); });
     segs.push({a:P[0], b:P[1], dash:true, w:1, hit:false});
   }
   if(t === "medir" && P.length >= 2){
