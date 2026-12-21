@@ -289,13 +289,25 @@ function logicoAncla(pt){
     else return diaALogico(dia);
   }
   const agrupado = actual === "1wk" || actual === "1mo", intradia = /^\d+m$/.test(actual) || actual === "1h" || actual === "4h";
+  const fuenteIntradia = /^\d+m$/.test(tf) || tf === "1h" || tf === "4h";
+  if(intradia && !fuenteIntradia){
+    let diaBase = Math.floor(dia);
+    if(tf === "1wk" || tf === "1mo"){
+      const i = barras.findIndex(b => claveTiempo(b.time/86400,tf) === claveTiempo(dia,tf));
+      if(i >= 0) diaBase = Math.floor(barras[i].time/86400);
+    }
+    const objetivo = diaBase + 10/24;
+    const mismoDia = barras.some(b => Math.floor(b.time/86400) === diaBase);
+    if(mismoDia) return diaALogico(objetivo);
+    let mejor = 0, distancia = Infinity;
+    for(let i=0;i<barras.length;i++){ const d = Math.abs(barras[i].time/86400-objetivo); if(d < distancia){ distancia=d; mejor=i; } }
+    return mejor;
+  }
   if(agrupado){ const i = barras.findIndex(b => claveTiempo(b.time/86400, actual) === claveTiempo(dia, actual)); if(i >= 0) return i; }
   else {
     const mismoDia = [];
     for(let i=0;i<barras.length;i++) if(Math.floor(barras[i].time/86400) === Math.floor(dia)) mismoDia.push(i);
     if(mismoDia.length){
-      if(intradia && (tf === "1wk" || tf === "1mo")) return mismoDia[0];
-      if(intradia && tf === "1d") return mismoDia[mismoDia.length-1];
       if(intradia) return diaALogico(dia);
       return mismoDia[0];
     }
