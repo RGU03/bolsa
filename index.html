@@ -849,8 +849,10 @@ function dibujar(){
     const filas = listas[n].length ? listas[n].map(v => fila(v, "", () => { listas[n] = listas[n].filter(z => z !== v); guardar(); dibujar(); }, true)) : [el("p", "hint vacia", "Lista vacía. Abre un gráfico y pulsa +.")];
     u.append(grupo("l:" + n, n, listas[n].length, [add, del], filas)); });
   const c = $("cont"); c.innerHTML = ""; $("resultados").hidden = !gen.length;
-  gen.forEach(n => c.append(grupo("g:" + n, n, listas[n].length, [icono("Eliminar la lista", SVG_BASURA, () => borrarLista(n))],
-    listas[n].map(v => fila(v, "", () => { listas[n] = listas[n].filter(z => z !== v); guardar(); dibujar(); })))));
+  gen.forEach(n => { const filas = listas[n].length
+    ? listas[n].map(v => fila(v, "", () => { listas[n] = listas[n].filter(z => z !== v); guardar(); dibujar(); }))
+    : [el("p", "hint vacia", "Búsqueda terminada: no hay acciones que cumplan el criterio.")];
+    c.append(grupo("g:" + n, n, listas[n].length, [icono("Eliminar la lista", SVG_BASURA, () => borrarLista(n))], filas)); });
 }
 
 $("nuevaBtn").addEventListener("click", () => { $("formNueva").hidden = !$("formNueva").hidden; if(!$("formNueva").hidden) $("nueva").focus(); });
@@ -863,7 +865,23 @@ $("nueva").addEventListener("keydown", e => { if(e.key === "Enter") crearLista()
 $("refrescar").addEventListener("click", async () => { await cargarListas(); pedirCotizaciones(true); });
 $("scan").addEventListener("click", async () => { try{
   const r = await api("/scan", {method:"POST"});
-  estado(r.ok ? "Búsqueda lanzada. Tarda unos minutos: recibirás los resultados por Telegram y aparecerán como listas nuevas." : "No se pudo lanzar la búsqueda (código " + r.status + ").");
+  if(!r.ok){ estado("No se pudo lanzar la búsqueda (código " + r.status + ")."); return; }
+  estado("Búsqueda lanzada. Esperando a que termine para actualizar la lista…");
+  if(window.scanPoller) clearInterval(window.scanPoller);
+  const inicio = Date.now(), partes = Object.fromEntries(new Intl.DateTimeFormat("en-CA", {timeZone:"Europe/Madrid", year:"numeric", month:"2-digit", day:"2-digit"}).formatToParts(new Date()).map(x => [x.type, x.value]));
+  const fecha = `${partes.year}-${partes.month}-${partes.day}`;
+  const nombre = "Compra - " + fecha;
+  window.scanPoller = setInterval(async () => {
+    try{
+      const actualizadas = await api("/lists");
+      if(Date.now() - inicio >= 30000 && Object.prototype.hasOwnProperty.call(actualizadas, nombre)){
+        listas = actualizadas; dibujar(); clearInterval(window.scanPoller); window.scanPoller = null;
+        estado("Búsqueda terminada: " + listas[nombre].length + " acciones en " + nombre + ".");
+      }else if(Date.now() - inicio > 3 * 60 * 60 * 1000){
+        clearInterval(window.scanPoller); window.scanPoller = null; estado("La búsqueda sigue sin publicar la lista. Revisa la ejecución de GitHub Actions y pulsa Actualizar listas.");
+      }
+    }catch(e){ /* reintentar en la siguiente comprobación */ }
+  }, 15000);
 }catch(e){ estado("No se pudo lanzar la búsqueda: " + e.message); } });
 
 // ---------- Duración de vela (botones compactos) y paneles en pantallas pequeñas ----------

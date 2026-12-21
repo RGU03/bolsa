@@ -189,7 +189,9 @@ def main():
         corte = (ahora.date() - timedelta(days=14)).isoformat()
         for n in list(listas):                              # borrar listas de búsqueda con más de 14 días
             if LISTA_BUSQUEDA.fullmatch(n) and n[-10:] < corte: del listas[n]
-        if resultados: listas[f"Compra - {hoy}"] = [r[0] for r in resultados]
+        # Guardar también una lista vacía: distingue una búsqueda terminada sin señales
+        # de una búsqueda que todavía no ha acabado o que falló.
+        listas[f"Compra - {hoy}"] = [r[0] for r in resultados]
         api("PUT", "/lists", json=listas)
 
 if __name__ == "__main__":
