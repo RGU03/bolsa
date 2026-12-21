@@ -276,19 +276,22 @@ function precioNivel(a,b,fraccion){ return a > 0 && b > 0 ? a * Math.pow(b/a, fr
 function logicoAncla(pt){
   const tf = pt.tf || "1d", actual = $("intervalo").value, dia = pt.d;
   if(!barras.length || tf === actual) return diaALogico(dia);
-  const agrupado = actual === "1wk" || actual === "1mo";
-  if(agrupado){ const objetivo = claveTiempo(dia, actual); let i = barras.findIndex(b => claveTiempo(b.time/86400, actual) === objetivo);
-    if(i < 0) return diaALogico(dia);
-    if(tf === "1d" || /^\d+m$/.test(tf) || tf === "1h" || tf === "4h"){
-      const inicio = actual === "1wk" ? objetivo : Math.floor(new Date(Math.floor(dia)*86400e3).setUTCDate(1)/86400e3);
-      const dur = actual === "1wk" ? 7 : new Date(Date.UTC(new Date(Math.floor(dia)*86400e3).getUTCFullYear(),new Date(Math.floor(dia)*86400e3).getUTCMonth()+1,0)).getUTCDate();
-      return i + Math.max(0, Math.min(0.98, (dia-inicio)/dur)); }
-    return i;
+  const agrupado = actual === "1wk" || actual === "1mo", intradia = /^\d+m$/.test(actual) || actual === "1h" || actual === "4h";
+  if(agrupado){ const i = barras.findIndex(b => claveTiempo(b.time/86400, actual) === claveTiempo(dia, actual)); if(i >= 0) return i; }
+  else {
+    const mismoDia = [];
+    for(let i=0;i<barras.length;i++) if(Math.floor(barras[i].time/86400) === Math.floor(dia)) mismoDia.push(i);
+    if(mismoDia.length){
+      if(intradia && (tf === "1wk" || tf === "1mo")) return mismoDia[0];
+      if(intradia && tf === "1d") return mismoDia[mismoDia.length-1];
+      if(intradia) return diaALogico(dia);
+      return mismoDia[0];
+    }
+    if(tf === "1wk" || tf === "1mo"){
+      const i = barras.findIndex(b => claveTiempo(b.time/86400, tf) === claveTiempo(dia, tf));
+      if(i >= 0) return i;
+    }
   }
-  const objetivo = claveTiempo(dia, tf === "1mo" || tf === "1wk" ? tf : "1d");
-  let encontrados = [];
-  for(let i=0;i<barras.length;i++) if(claveTiempo(barras[i].time/86400, tf === "1mo" || tf === "1wk" ? tf : "1d") === objetivo) encontrados.push(i);
-  if(encontrados.length) return tf === "1d" && !/^\d+m$/.test(actual) && actual !== "1h" && actual !== "4h" ? encontrados[0] : encontrados[encontrados.length-1];
   return diaALogico(dia);
 }
 const aXY = pt => { const x = chart.timeScale().logicalToCoordinate(logicoAncla(pt)), y = candles.priceToCoordinate(pt.p);
@@ -414,7 +417,9 @@ document.addEventListener("keydown", e => {
 function puntoDe(param){   // clic/ratón -> {d: día, p: precio}, solo en el panel de precios
   if(!param.point || (param.paneIndex !== undefined && param.paneIndex !== 0) || !dias.length) return null;
   const l = chart.timeScale().coordinateToLogical(param.point.x), pr = candles.coordinateToPrice(param.point.y);
-  return (l == null || pr == null) ? null : {d: logicoADia(l), p: pr, tf: $("intervalo").value}; }
+  if(l == null || pr == null) return null;
+  const i = Math.max(0,Math.min(barras.length-1,Math.round(l)));
+  return {d:barras[i].time/86400,p:pr,tf:$("intervalo").value}; }
 chart.subscribeClick(param => {
   if(ignorarClic) return;
   if(!tool && param.point && (param.paneIndex === undefined || param.paneIndex === 0)){ const m = marcaEn(param.point.x, param.point.y); if(m){ sel = -1; botones(); redibujar(); abrirMarca(m); return; } }
@@ -435,7 +440,9 @@ $("deshacer").addEventListener("click", deshacer);
 
 // ---------- Editar dibujos arrastrando ----------
 const pxAPunto = (x,y) => { const l = chart.timeScale().coordinateToLogical(x), pr = candles.coordinateToPrice(y);
-  return (l == null || pr == null) ? null : {d: logicoADia(l), p: pr, tf: $("intervalo").value}; };
+  if(l == null || pr == null) return null;
+  const i = Math.max(0,Math.min(barras.length-1,Math.round(l)));
+  return {d:barras[i].time/86400,p:pr,tf:$("intervalo").value}; };
 const posRaton = e => { const r = $("main").getBoundingClientRect(); return {x: e.clientX - r.left, y: e.clientY - r.top}; };
 function empezar(modo, idx, k, x, y){
   const orig = items[idx].p.map(aXY); if(orig.some(q => !q)) return false;
