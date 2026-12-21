@@ -297,8 +297,13 @@ function logicoAncla(pt){
       if(i >= 0) diaBase = Math.floor(barras[i].time/86400);
     }
     const objetivo = diaBase + 10/24;
-    const mismoDia = barras.some(b => Math.floor(b.time/86400) === diaBase);
-    if(mismoDia) return diaALogico(objetivo);
+    const mismoDia = [];
+    for(let i=0;i<barras.length;i++) if(Math.floor(barras[i].time/86400) === diaBase) mismoDia.push(i);
+    if(mismoDia.length){
+      let mejor = mismoDia[0], distancia = Infinity;
+      for(const i of mismoDia){ const d = Math.abs(barras[i].time/86400-objetivo); if(d < distancia){ distancia=d; mejor=i; } }
+      return mejor;
+    }
     let mejor = 0, distancia = Infinity;
     for(let i=0;i<barras.length;i++){ const d = Math.abs(barras[i].time/86400-objetivo); if(d < distancia){ distancia=d; mejor=i; } }
     return mejor;
@@ -442,7 +447,8 @@ function puntoDe(param){   // clic/ratón -> {d: día, p: precio}, solo en el pa
   if(!param.point || (param.paneIndex !== undefined && param.paneIndex !== 0) || !dias.length) return null;
   const l = chart.timeScale().coordinateToLogical(param.point.x), pr = candles.coordinateToPrice(param.point.y);
   if(l == null || pr == null) return null;
-  const i = Math.max(0,Math.min(barras.length-1,Math.round(l)));
+  const iTiempo = typeof param.time === "number" ? idxTiempo.get(param.time) : undefined;
+  const i = iTiempo == null ? Math.max(0,Math.min(barras.length-1,Math.round(l))) : iTiempo;
   const tf = $("intervalo").value;
   return {d:anclaBarra(barras[i],tf),p:pr,tf}; }
 chart.subscribeClick(param => {
