@@ -865,7 +865,7 @@ $("nueva").addEventListener("keydown", e => { if(e.key === "Enter") crearLista()
 $("refrescar").addEventListener("click", async () => { await cargarListas(); pedirCotizaciones(true); });
 $("scan").addEventListener("click", async () => { try{
   const r = await api("/scan", {method:"POST"});
-  if(!r.ok){ estado("No se pudo lanzar la búsqueda (código " + r.status + ")."); return; }
+  if(!r.ok){ estado("GitHub no pudo iniciar la búsqueda: " + (r.error || "código " + r.status) + ". Revisa GH_TOKEN y su permiso Actions: Read and write."); return; }
   estado("Búsqueda lanzada. Esperando a que termine para actualizar la lista…");
   if(window.scanPoller) clearInterval(window.scanPoller);
   const inicio = Date.now(), partes = Object.fromEntries(new Intl.DateTimeFormat("en-CA", {timeZone:"Europe/Madrid", year:"numeric", month:"2-digit", day:"2-digit"}).formatToParts(new Date()).map(x => [x.type, x.value]));
