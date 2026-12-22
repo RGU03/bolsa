@@ -447,7 +447,8 @@ function centrarGrafica(){
   const minimo = Math.min(...ultimas.map(b => b.low).filter(p => p > 0));
   const maximo = Math.max(...ultimas.map(b => b.high).filter(p => p > 0));
   if(Number.isFinite(minimo) && Number.isFinite(maximo)){
-    const factor = minimo < maximo ? Math.pow(maximo/minimo,0.07) : 1.08;
+    const factor = minimo < maximo ? 1.005 : 1.01;
+    candles.priceScale().applyOptions({scaleMargins:{top:0.01,bottom:$("showVol").checked ? 0.17 : 0.01}});
     candles.priceScale().setAutoScale(false);
     candles.priceScale().setVisibleRange({from:minimo/factor,to:maximo*factor});
   }
@@ -841,6 +842,7 @@ async function load(s){
     if(!bars.length) throw new Error("Sin datos para esa duración de vela");
     chart.applyOptions({timeScale:{timeVisible:intradia, secondsVisible:false}});
     candles.priceScale().setAutoScale(true);
+    candles.priceScale().applyOptions({scaleMargins:{top:0.1,bottom:0.1}});
     candles.setData(bars);
     volS.setData(bars.map(b => ({time:b.time, value:b.volume, color:b.close >= b.open ? "#1f7a5a66" : "#b5412f66"})));
     barras = bars; $("centrarGrafica").disabled = false; idxTiempo = new Map(bars.map((b,i) => [b.time, i])); intradiaActual = intradia;
